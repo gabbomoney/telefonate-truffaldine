@@ -740,11 +740,14 @@ function interact() {
     it.id === 'printer' ? sfx.bang() : sfx.key();
     navigator.vibrate?.(30);
   } else if (it.id === 'door') {
-    sfx.bang();
-    // bussare a raffica: risponde al massimo una volta ogni 6 secondi
-    if (performance.now() - (interact.lastKnock || 0) < 6000) return;
-    interact.lastKnock = performance.now();
-    bossSay(['OCCUPATO! Sto mangiando!', 'Chi è?! Torna a lavorare!', 'Se bussi ancora ti abbasso lo stipendio!'][Math.floor(Math.random() * 3)]);
+    const now = performance.now();
+    if (now - (interact.lastBang || 0) > 300) (interact.lastBang = now), sfx.bang();
+    // bussare a raffica: il capo risponde UNA volta, e finché non ha finito di parlare (+10 s) non risponde più
+    if (interact.doorBusy) return;
+    interact.doorBusy = true;
+    Promise.resolve(bossSay(['OCCUPATO! Sto mangiando!', 'Chi è?! Torna a lavorare!', 'Se bussi ancora ti abbasso lo stipendio!'][Math.floor(Math.random() * 3)]))
+      .catch(() => {})
+      .finally(() => setTimeout(() => (interact.doorBusy = false), 10000));
   } else if (it.id === 'board') {
     const r = Object.values(state.players).sort((a, b) => b.money - a.money);
     notify({ kind: 'good', icon: 'posta', title: 'Classifica', text: r.map((p, i) => `${i + 1}° ${p.name} €${p.money}`).join(' · ') });
