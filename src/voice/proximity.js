@@ -11,6 +11,45 @@ export class Proximity {
     this.mic = null;
     this.talking = false;
     this.ready = false;
+    this.muted = localStorage.getItem('tt-muted') === '1';
+    this.inCall = false;
+    this.onChange = () => {};
+    // se il microfono si spegne da solo (iPhone, cambio dispositivo) lo riaccende
+    setInterval(() => {
+      const t = this.mic?.getAudioTracks()[0];
+      if (this.talking && (!t || t.readyState === 'ended')) {
+        this.mic = null;
+        this.setTalking(true);
+      }
+    }, 2500);
+  }
+
+  /** Dopo un tocco dell'utente: sblocca l'audio (i browser lo bloccano finché non tocchi lo schermo). */
+  resume() {
+    try { audioCtx().resume(); } catch {}
+    for (const { audio } of this.calls.values()) if (audio.paused && audio.srcObject) audio.play().catch(() => {});
+  }
+
+  /** Muto / attivo: vale ovunque (scrivania e in piedi). */
+  setMuted(m) {
+    this.muted = !!m;
+    if (!this.muted) this.denied = false;
+    localStorage.setItem('tt-muted', this.muted ? '1' : '0');
+    if (this.deskGain) this.deskGain.gain.value = this.muted ? 0 : 0.9;
+    this.refresh();
+    this.onChange();
+  }
+
+  /** Durante una telefonata il microfono "libero" si spegne (lo usa già il premi-per-parlare, che i vicini sentono). */
+  setInCall(on) {
+    if (this.inCall === !!on) return;
+    this.inCall = !!on;
+    this.refresh();
+  }
+
+  refresh() {
+    const want = !this.muted && !this.inCall && !this.denied;
+    if (want !== this.talking) this.setTalking(want);
   }
 
   init() {
@@ -20,7 +59,7 @@ export class Proximity {
     this.dest = c.createMediaStreamDestination();
     // voce del cliente (solo durante le telefonate)
     const bleed = c.createGain();
-    bleed.gain.value = 0.55;
+    bleed.gain.value = 0.8;
     callBus().connect(bleed).connect(this.dest);
     // microfono "in piedi"
     this.walkGain = c.createGain();
@@ -28,7 +67,7 @@ export class Proximity {
     this.walkGain.connect(this.dest);
     // microfono della telefonata (premi per parlare): lo sentono i vicini
     this.deskGain = c.createGain();
-    this.deskGain.gain.value = 0.8;
+    this.deskGain.gain.value = this.muted ? 0 : 0.9;
     this.deskGain.connect(this.dest);
     micListeners.add((stream) => {
       if (this.deskSrcStream === stream) return;
@@ -46,16 +85,30 @@ export class Proximity {
   _track(call) {
     const old = this.calls.get(call.peer);
     if (old && old.call !== call) try { old.call.close(); } catch {}
+    // L'audio passa da Web Audio (su iPhone il volume degli <audio> non si può cambiare).
+    // L'elemento <audio> resta muto ma serve a Chrome per "accendere" lo stream WebRTC.
     const audio = new Audio();
     audio.autoplay = true;
-    audio.volume = 0;
-    this.calls.set(call.peer, { call, audio });
+    audio.muted = true;
+    const gain = audioCtx().createGain();
+    gain.gain.value = 0;
+    gain.connect(audioCtx().destination);
+    const entry = { call, audio, gain };
+    this.calls.set(call.peer, entry);
     call.on('stream', (remote) => {
       audio.srcObject = remote;
       audio.play().catch(() => {});
+      try { entry.src?.disconnect(); } catch {}
+      entry.src = audioCtx().createMediaStreamSource(remote);
+      entry.src.connect(gain);
     });
-    call.on('close', () => this.calls.get(call.peer)?.call === call && this.calls.delete(call.peer));
-    call.on('error', () => this.calls.delete(call.peer));
+    const drop = () => {
+      if (this.calls.get(call.peer) !== entry) return;
+      try { entry.src?.disconnect(); gain.disconnect(); } catch {}
+      this.calls.delete(call.peer);
+    };
+    call.on('close', drop);
+    call.on('error', drop);
   }
 
   /** Apre le chiamate verso i giocatori che non sono ancora collegati (solo da un lato, per non doppiarle). */
@@ -77,14 +130,22 @@ export class Proximity {
     try { this.init(); } catch {}
     if (!this.ready) return;
     this.talking = on;
-    if (on && !this.mic) {
+    if (this._busy) return;
+    this._busy = true;
+    try { await this._apply(); } finally { this._busy = false; }
+    if (this.talking !== !!this.mic) this.setTalking(this.talking);
+  }
+
+  async _apply() {
+    if (this.talking && !this.mic) {
       try {
         this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-        if (!this.talking) return this.setTalking(false);
         this.walkSrc = audioCtx().createMediaStreamSource(this.mic);
         this.walkSrc.connect(this.walkGain);
       } catch {
         this.talking = false;
+        this.denied = true; // niente richieste a raffica: si riprova solo quando premi di nuovo il pulsante
+        this.onChange();
       }
     }
     if (!this.talking && this.mic) {
@@ -96,14 +157,15 @@ export class Proximity {
     this.walkGain.gain.value = this.talking ? 1 : 0;
   }
 
-  /** Volume in base alla distanza. Chi è in piedi: forte entro 2 m, muto oltre 10 m.
-   *  Chi è alla scrivania in telefonata: si sente piano e solo da vicino (entro ~4 m). */
+  /** Volume in base alla distanza, come dal vivo: pieno entro 2 m, poi cala fino a ~13 m.
+   *  Se sei al telefono, gli altri si sentono più piano per non coprire il tuo cliente. */
   updateVolumes(myPos, players) {
-    for (const [id, { audio }] of this.calls) {
+    for (const [id, { gain }] of this.calls) {
       const p = players[id];
       if (!p) continue;
       const d = Math.hypot(p.x - myPos.x, p.z - myPos.z);
-      audio.volume = p.mode === 'walk' ? Math.max(0, Math.min(1, 1 - (d - 2) / 8)) : Math.max(0, Math.min(1, 1 - (d - 1) / 3)) * 0.45;
+      const v = Math.max(0, Math.min(1, 1 - (d - 2) / 11));
+      gain.gain.value = v * v * (this.inCall ? 0.35 : 1);
     }
   }
 }

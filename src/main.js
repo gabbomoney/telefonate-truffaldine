@@ -394,7 +394,6 @@ function enterDesk(first) {
   show('wallpaper');
   show('desktop');
   office.setMode('desk');
-  prox.setTalking(false);
   if (first) {
     openCam();
     openSuperConnect();
@@ -420,10 +419,27 @@ function enterWalk() {
   office.setMode('walk');
   office.setView('walk');
   sfx.pickup();
-  prox.init();
-  prox.setTalking(true); // in piedi gli amici vicini ti sentono
 }
 $('btnStart2').onclick = () => enterWalk();
+// chat vocale: muto / attivo (vale ovunque, anche alla scrivania)
+function renderMute() {
+  const m = prox.muted || prox.denied;
+  for (const id of ['btnMute', 'mMute', 'walkMute']) {
+    $(id).textContent = id === 'btnMute' ? (m ? '🔇 Muto' : '🎙 Voce') : m ? '🔇' : '🎙';
+    $(id).classList.toggle('off', m);
+    $(id).title = prox.denied ? 'Microfono non consentito: tocca per riprovare' : m ? 'Sei muto: tocca per parlare con i colleghi' : 'I colleghi vicini ti sentono: tocca per mutarti';
+  }
+}
+prox.onChange = renderMute;
+addEventListener('pointerdown', () => prox.resume(), { passive: true, capture: true });
+const toggleMute = () => {
+  prox.init();
+  prox.setMuted(!(prox.muted || prox.denied));
+  notify({ kind: prox.muted ? 'warn' : 'good', icon: 'chat', title: prox.muted ? 'Microfono muto' : 'Voce attiva', text: prox.muted ? 'I colleghi non ti sentono.' : 'I colleghi ti sentono: più sono vicini, più forte.' });
+};
+for (const id of ['btnMute', 'mMute', 'walkMute']) $(id).addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), toggleMute()));
+addEventListener('keydown', (e) => e.code === 'KeyM' && !e.target.closest?.('input, textarea, select') && state?.phase === 'day' && toggleMute());
+renderMute();
 $('ovHang').onclick = () => {
   centralino?.hangup();
   enterWalk();
@@ -673,7 +689,9 @@ function onState(s) {
   if (s.phase === 'day') {
     prox.init();
     prox.sync(Object.keys(s.players));
-    prox.updateVolumes(mode === 'walk' ? office.getMe() : s.players[myId] || { x: 0, z: 0 }, s.players);
+    prox.setInCall(!!centralino?.active);
+    prox.refresh();
+    prox.updateVolumes(office.getMe(), s.players);
   }
   alertTask('phone', !centralino?.active && s.queue.length > 0, s.queue.length || 0);
   const now = performance.now();
@@ -888,6 +906,7 @@ $('btnNext').onclick = () => {
 window.__tt = {
   net,
   office,
+  prox,
   get host() { return host; },
   get state() { return state; },
   get centralino() { return centralino; },

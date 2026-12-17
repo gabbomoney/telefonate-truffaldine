@@ -444,3 +444,9 @@ body.bo-call .win:not(.phone-win) { visibility: hidden; }
 #ovHang { margin-top: 16px; }
 .phone .copione ul { margin: 5px 0 0; padding-left: 18px; }
 .codebox.small { font: 700 13px var(--ui) !important; letter-spacing: 0 !important; }
+/* pulsante muto / voce */
+.mute { pointer-events: auto; cursor: pointer; font: inherit; }
+.btn.mute { background: var(--basil); color: var(--paper); }
+.pill.mute { background: var(--basil); color: var(--paper); }
+.mute.off { background: #5a5368 !important; color: #d8d2e4 !important; }
+#walk-hud .top .mute { pointer-events: auto; }

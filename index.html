@@ -88,7 +88,7 @@
       <div class="icons" id="desktopIcons"></div>
       <div class="postit hidden" id="postit"><h4>Codici!</h4><ul id="postitList"></ul></div>
       <div id="windows"></div>
-      <div id="mobileTop"><span class="pill" id="mTeam">€0 · 1°</span><span class="pill red" id="mTime">0:00</span><button class="pill endg hidden" id="mEnd">Fine</button></div>
+      <div id="mobileTop"><span class="pill" id="mTeam">€0 · 1°</span><span class="pill red" id="mTime">0:00</span><button class="pill mute" id="mMute">🎙</button><button class="pill endg hidden" id="mEnd">Fine</button></div>
       <div id="notifs"></div>
       <div id="taskbar">
         <button class="start" id="btnStart2" title="Alzati dalla scrivania"><span id="startGlyph"></span>Alzati</button>
@@ -96,6 +96,7 @@
         <div class="tray">
           <div class="stat"><span class="p" id="trayPersonal">PERSONALE €0</span><span class="t" id="trayTeam">1° POSTO</span><div class="quota-mini"><i id="trayQuota"></i></div></div>
           <div class="stat"><span class="r" id="trayReview">0:00</span></div>
+          <button class="btn small mute" id="btnMute" title="Muto / attivo (tasto M)">🎙 Voce</button>
           <button class="btn small red hidden" id="btnEnd">Fine partita</button>
           <div class="clock" id="trayClock">09:00<small>Giorno 1</small></div>
         </div>
@@ -106,7 +107,7 @@
 
     <!-- IN PIEDI -->
     <section id="walk-hud" class="hidden">
-      <div class="top"><span class="pill" id="walkQuota">€0 · 1°</span><span class="pill" id="walkTime">0:00</span></div>
+      <div class="top"><span class="pill" id="walkQuota">€0 · 1°</span><span class="pill" id="walkTime">0:00</span><button class="pill mute" id="walkMute">🎙</button></div>
       <div class="prompt hidden" id="walkPrompt"></div>
       <div class="progress hidden" id="walkProgress"><i></i></div>
       <div class="touch">
