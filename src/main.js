@@ -331,7 +331,7 @@ const isBlocked = () => !!state?.ev?.blackout || mode !== 'desk';
 
 function openCentralino() {
   return openWin({
-    id: 'phone', title: 'Centralino', icon: 'centralino', color: 'var(--tomato)', x: -16, y: 14, w: 410, h: Math.min(780, innerHeight - 90), minW: 340, minH: 420, closable: false,
+    id: 'phone', title: 'Centralino', icon: 'centralino', color: 'var(--tomato)', className: 'phone-win', x: -16, y: 14, w: 410, h: Math.min(780, innerHeight - 90), minW: 340, minH: 420, closable: false,
     content: (b) => {
       centralino = new Centralino(b, {
         net,
@@ -400,7 +400,11 @@ function enterDesk(first) {
 }
 
 function enterWalk() {
-  if (centralino?.active) return notify({ kind: 'bad', icon: 'centralino', title: 'Sei al telefono', text: 'Prima chiudi la chiamata, poi alzati.' });
+  if (centralino?.active) {
+    // prima non si poteva alzarsi né riattaccare (es. durante il blackout): ora si chiede e si riattacca
+    if (!confirm('Sei al telefono. Riattacchi e ti alzi?')) return;
+    centralino.hangup();
+  }
   mode = 'walk';
   show('desktop', false);
   show('wallpaper', false);
@@ -412,6 +416,10 @@ function enterWalk() {
   prox.setTalking(true); // in piedi gli amici vicini ti sentono
 }
 $('btnStart2').onclick = () => enterWalk();
+$('ovHang').onclick = () => {
+  centralino?.hangup();
+  enterWalk();
+};
 
 function updateCamView() {
   if (mode !== 'desk') return;
@@ -668,6 +676,9 @@ function onState(s) {
     sfx.printer();
   }
   show('ovBlackout', !!s.ev.blackout && mode === 'desk');
+  show('ovHang', !!s.ev.blackout && !!centralino?.active);
+  // durante il blackout la telefonata in corso resta usabile (parla, riattacca)
+  document.body.classList.toggle('bo-call', !!s.ev.blackout && !!centralino?.active && mode === 'desk');
   show('ovCoffee', s.ev.coffee?.id === myId && mode === 'desk');
   if (prev?.ev?.blackout && !s.ev.blackout) bigText('LUCE!');
 }

@@ -145,6 +145,7 @@ export class HostGame {
     this.conns.clear();
     this.nextCall = 3;
     this.nextEvent = rnd(45, 70);
+    this.lastCoffee = null;
     this.feed(`Si apre l'ufficio! Chi incassa di più vince.`);
     this.net.broadcast({ t: 'dayStart', day: 1, timed: !!s.dayLength });
     setTimeout(() => {
@@ -324,7 +325,8 @@ export class HostGame {
     const seated = Object.values(s.players).filter((p) => p.mode === 'desk');
     const options = [];
     if (!ev.printer) options.push('printer');
-    if (!ev.coffee && seated.length) options.push('coffee');
+    // il caffè capita solo ogni tanto: almeno 3 minuti tra uno e l'altro, e non sempre
+    if (!ev.coffee && seated.length && s.elapsed - (this.lastCoffee ?? -999) > 180 && Math.random() < 0.4) options.push('coffee');
     if (!ev.pigeon) options.push('pigeon');
     if (!ev.inspection && s.day >= 1) options.push('inspection', 'inspection');
     if (!ev.blackout && s.day >= 2) options.push('blackout');
@@ -336,6 +338,7 @@ export class HostGame {
       this.net.broadcast({ t: 'event', type, text: 'La stampante sputa fogli e urla. I chiamanti si fidano la metà finché qualcuno non la sistema (in fondo a destra, premi E più volte).' });
     } else if (type === 'coffee') {
       const victim = pick(seated);
+      this.lastCoffee = s.elapsed;
       ev.coffee = { desk: victim.desk, id: victim.id, hits: 0, need: 4 };
       this.feed(`${victim.name} ha rovesciato il caffè sulla tastiera!`, 'warn');
       this.net.broadcast({ t: 'event', type, target: victim.id, text: `${victim.name} ha rovesciato il caffè: il suo PC fa le bizze finché qualcuno non asciuga la tastiera.` });
