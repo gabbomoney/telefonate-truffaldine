@@ -351,11 +351,9 @@ function openCentralino() {
         notify,
         requestToken,
         onCode: (code, who) => {
-          postit.push({ code, who, used: false });
-          renderPostit();
+          // il codice NON si scrive da solo: lo detta il personaggio e lo inserisci tu
           openSuperConnect();
-          superconnect?.fill(code);
-          notify({ kind: 'good', icon: 'superconnect', title: 'Codice ottenuto!', text: `${who} ha dettato ${code.slice(0, 3)} ${code.slice(3)}. Premi Connetti in SuperConnect Pro.` });
+          notify({ kind: 'good', icon: 'superconnect', title: 'Ti detta il codice!', text: `${who} ti sta dettando il codice: ascolta bene e scrivilo tu in SuperConnect Pro.` });
         },
       });
     },

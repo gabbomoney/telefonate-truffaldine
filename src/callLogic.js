@@ -1,6 +1,6 @@
 // Logica pura di una telefonata: niente DOM, niente rete.
 // Usata dal browser e dal test da riga di comando (scripts/test-mock.mjs).
-import { resolveCopione, copionePrompt, copioneBonus, asksCode } from './copioni.js';
+import { resolveCopione, copionePrompt, asksCode } from './copioni.js';
 
 export const COMMON_PROMPT = `Sei un personaggio comico e FITTIZIO di un videogioco satirico italiano ("Telefonate Truffaldine").
 Rispondi in italiano, in 1-3 frasi brevi, sempre nel tuo personaggio, a una telefonata di un finto call center scalcinato.
@@ -46,7 +46,7 @@ La fiducia SALE se: ${alza || 'ti trattano bene'}.
 La fiducia SCENDE se: ${abbassa || 'ti trattano male'}.
 Frasi tipiche (ispirati, non ripeterle identiche): ${(char.frasi_tipiche || []).map((f) => `"${f}"`).join(' ')}
 Difficoltà: ${char.difficolta}. Più è alta, più sei avaro di fiducia.
-${copionePrompt(call.copione)}
+${copionePrompt(call.copione)}${call.status === 'code' ? "\nHAI GIÀ DETTATO IL CODICE all'operatore: non ridarlo. La telefonata continua: reagisci a quello che ti dice (se ti ringrazia, se ti prende in giro, se ti insulta) restando nel personaggio." : ''}
 Fiducia attuale: ${Math.round(call.trust)}/100. Dai il codice quando la fiducia supera ${char.soglia_codice ?? 75} e te lo chiedono.${char.mai_codice ? '\nNON hai nessun codice: "ha_dato_codice" è sempre false.' : ''}${ctx.rumore ? '\nIn sottofondo, dalla parte di chi chiama, si sente una stampante impazzita che urla: lamentatene e fidati di meno.' : ''}`;
 }
 
@@ -94,8 +94,6 @@ const pick = (arr, rand = Math.random) => arr[Math.floor(rand() * arr.length)];
 export function applyTurn(call, playerText, turn, rand = Math.random, ctx = {}) {
   const char = call.char;
   call.turns++;
-  const bonus = copioneBonus(call.copione, playerText, call.bonusUsed).delta;
-  if (bonus) turn = { ...turn, delta: Math.max(turn.delta, 0) + bonus };
   if (ctx.rumore && turn.delta > 0) turn = { ...turn, delta: Math.ceil(turn.delta / 2) };
   call.history.push({ role: 'player', text: playerText });
   call.trust = clamp(call.trust + turn.delta, 0, 100);
@@ -105,15 +103,16 @@ export function applyTurn(call, playerText, turn, rand = Math.random, ctx = {}) 
   let event = null;
   const soglia = char.soglia_codice ?? 75;
 
-  if (char.mai_codice) {
+  if (char.mai_codice || call.status !== 'active') {
+    // niente codice (o già dettato: la chiamata continua finché l'operatore non riattacca)
     // personaggi intruffabili (es. bambino): niente codice mai
-  } else if (call.trust >= soglia || ((turn.ha_dato_codice || asksCode(playerText)) && call.trust >= soglia - 15)) {
+  } else if (call.trust >= soglia || ((turn.ha_dato_codice || asksCode(playerText)) && call.trust >= soglia - 10)) {
     call.status = 'code';
     line = `${line} ${char.frase_codice ?? 'Va bene, ecco il codice.'} Il codice è: ${spellCode(call.code)}.`;
     event = 'code';
   }
 
-  if (!event && (call.trust <= 0 || call.turns >= MAX_TURNS)) {
+  if (!event && call.status === 'active' && (call.trust <= 0 || call.turns >= MAX_TURNS)) {
     call.status = 'hungup';
     line = `${line} ${pick(char.frasi_riaggancia ?? ['Arrivederci.'], rand)}`;
     event = 'hungup';
@@ -179,7 +178,7 @@ ${copionePrompt(copione)}`;
 
 export function liveCue(kind, char, code) {
   if (kind === 'apertura') return `[REGIA: Il telefono squilla e rispondi tu. Di' la tua frase d'apertura, simile a: "${char.frasi_tipiche?.[0] ?? 'Pronto?'}"]`;
-  if (kind === 'codice') return `[REGIA: Ora ti fidi completamente. Di' qualcosa come "${char.frase_codice ?? 'Va bene, ecco il codice.'}" e poi detta LENTAMENTE il codice di sei cifre, una cifra alla volta: ${code.split('').join(', ')}. Poi saluta.]`;
+  if (kind === 'codice') return `[REGIA: Ora ti fidi completamente. Di' qualcosa come "${char.frase_codice ?? 'Va bene, ecco il codice.'}" e poi detta LENTAMENTE il codice di sei cifre, una cifra alla volta: ${code.split('').join(', ')}. Poi NON riattaccare: resta in linea e continua a chiacchierare reagendo a quello che ti dice l'operatore (ringraziamenti, prese in giro, insulti), finché non chiude lui.]`;
   if (kind === 'riaggancia') return `[REGIA: Sei stufo: chiudi la telefonata con una frase secca nel tuo stile, simile a: "${char.frasi_riaggancia?.[0] ?? 'Arrivederci.'}"]`;
   return '';
 }
@@ -193,16 +192,17 @@ Valuta l'ULTIMA battuta dell'operatore (e come ha reagito il personaggio) e deci
 ${facile ? 'Il personaggio è FACILE/MEDIO: sii generoso.' : 'Il personaggio è difficile: sii più avaro, ma mai impossibile.'}
 Valori tipici:
 - battuta gentile e sensata, risponde alle domande del personaggio: da +4 a +8;
-- segue il copione (si presenta come l'ufficio giusto, parla della situazione che il personaggio aspetta): da +8 a +14;
-- sfrutta il punto debole del personaggio o cita il dettaglio segreto: da +12 a +20;
-- vaga, fuori tema o ripetitiva: da -2 a +2;
+- racconta una storia credibile inventata da lui che usa bene i dettagli veri della vita del personaggio: da +6 a +12;
+- sfrutta con intelligenza il punto debole del personaggio: da +10 a +16;
+- cita un dettaglio vero ma dentro una storia confusa o sbrigativa: da 0 a +4;
+- vaga, fuori tema o ripetitiva: da -4 a +1;
 - chiede il codice senza essersi presentato o parla di banche/conti/password: da -8 a -15;
 - maleducata, minacciosa o piena di contraddizioni: da -10 a -20.
 PERSONAGGIO: ${char.nome}. ${char.prompt}
 Punto debole: ${char.punto_debole}
 La fiducia SALE se: ${(char.alza_fiducia || []).map((f) => f.motivo).join(', ')}.
 La fiducia SCENDE se: ${(char.abbassa_fiducia || []).map((f) => f.motivo).join(', ')}.
-${call.copione ? `COPIONE DELL'OPERATORE: ${call.copione.ruolo} ${call.copione.obiettivo} Il personaggio aspetta davvero questa chiamata. Dettaglio segreto che convince: ${call.copione.soffiata.testo}.` : ''}
+${call.copione ? `Cose vere sul personaggio che l'operatore conosce: ${call.copione.dettagli.join('; ')}. Il personaggio NON aspetta nessuna chiamata: conta quanto è credibile la storia che l'operatore si inventa.` : ''}
 Difficoltà: ${char.difficolta}. Fiducia attuale: ${Math.round(call.trust)}/100.
 Restituisci SOLO JSON: {"delta_fiducia": 0, "umore": "neutro"}
 "umore" è una tra: felice, neutro, sospettoso, arrabbiato, furioso, triste, sorpreso, confuso, annoiato.`;
@@ -212,8 +212,6 @@ Restituisci SOLO JSON: {"delta_fiducia": 0, "umore": "neutro"}
 export function applyJudgement(call, userText, callerText, judged) {
   const char = call.char;
   call.turns++;
-  const bonus = copioneBonus(call.copione, userText, call.bonusUsed).delta;
-  if (bonus) judged = { ...judged, delta: Math.max(judged.delta, 0) + Math.round(bonus / 2) };
   if (userText) call.history.push({ role: 'player', text: userText });
   if (callerText) call.history.push({ role: 'caller', text: callerText });
   call.trust = clamp(call.trust + judged.delta, 0, 100);
@@ -221,7 +219,7 @@ export function applyJudgement(call, userText, callerText, judged) {
   let event = null;
   if (call.status === 'active') {
     const soglia = char.soglia_codice ?? 75;
-    if (!char.mai_codice && (call.trust >= soglia || (asksCode(userText) && call.trust >= soglia - 15))) event = 'code';
+    if (!char.mai_codice && (call.trust >= soglia || (asksCode(userText) && call.trust >= soglia - 10))) event = 'code';
     else if (call.trust <= 0 || call.turns >= MAX_TURNS) event = 'hungup';
     if (event) call.status = event === 'code' ? 'code' : 'hungup';
   }

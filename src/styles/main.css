@@ -442,3 +442,5 @@ body.mobile input, body.mobile textarea, body.mobile .viewer, body.mobile .log .
 body.bo-call #windows { z-index: 5; }
 body.bo-call .win:not(.phone-win) { visibility: hidden; }
 #ovHang { margin-top: 16px; }
+.phone .copione ul { margin: 5px 0 0; padding-left: 18px; }
+.codebox.small { font: 700 13px var(--ui) !important; letter-spacing: 0 !important; }

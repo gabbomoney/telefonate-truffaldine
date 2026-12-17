@@ -1,9 +1,9 @@
-// Copioni: il pretesto (tutto inventato e assurdo) con cui l'operatore chiede il codice.
-// Il chiamante ASPETTA davvero quella chiamata: così chiedere il codice ha senso.
-// La "soffiata" è un dettaglio che solo il "vero" ufficio può sapere: citarla convince molto.
+// Schede cliente: informazioni personali (inventate e assurde) sul chiamante.
+// Il giocatore NON riceve un copione: la storia e le parole se le inventa lui.
 export const COPIONI = [
   {
     id: 'pizza-oro',
+    fatto: "Ha partecipato al Concorso Pizza d'Oro della pizzeria sotto casa",
     titolo: "Concorso Pizza d'Oro",
     ruolo: "Sei dell'ufficio premi del Concorso Pizza d'Oro.",
     obiettivo: 'Ha vinto una pizza gigante a domicilio! Per spedirla ti serve il CODICE PREMIO che gli è arrivato per SMS.',
@@ -18,6 +18,7 @@ export const COPIONI = [
   },
   {
     id: 'tombola',
+    fatto: 'Ha comprato un biglietto della Tombolata del Condominio Girasole',
     titolo: 'Tombolata del Condominio Girasole',
     ruolo: "Sei l'amministrazione del Condominio Girasole.",
     obiettivo: 'Il suo biglietto ha vinto alla Grande Tombolata! Per consegnare il premio ti serve il CODICE DEL BIGLIETTO arrivato per SMS.',
@@ -32,6 +33,7 @@ export const COPIONI = [
   },
   {
     id: 'bocce',
+    fatto: "Gioca al Club Bocce Arzille: domenica c'è il torneo",
     titolo: 'Club Bocce Arzille',
     ruolo: 'Sei la segreteria del Club Bocce Arzille.',
     obiettivo: 'La sua tessera va rinnovata per il torneo di domenica. Per attivarla ti serve il CODICE TESSERA arrivato per SMS.',
@@ -46,6 +48,7 @@ export const COPIONI = [
   },
   {
     id: 'lavanderia',
+    fatto: 'Ha lasciato un cappotto alla Lavanderia Bolle Blu',
     titolo: 'Lavanderia Bolle Blu',
     ruolo: 'Sei la Lavanderia Bolle Blu.',
     obiettivo: 'Avete scambiato il suo cappotto con quello di un altro! Per ritrovare quello giusto ti serve il CODICE SCONTRINO arrivato per SMS.',
@@ -60,6 +63,7 @@ export const COPIONI = [
   },
   {
     id: 'radio',
+    fatto: 'Stamattina ha chiamato in diretta il quiz di Radio Pizza FM',
     titolo: 'Quiz di Radio Pizza FM',
     ruolo: 'Sei la redazione di Radio Pizza FM.',
     obiettivo: 'Ha vinto il quiz del mattino! Per andare in diretta e ritirare il premio ti serve il CODICE PARTECIPANTE arrivato per SMS.',
@@ -74,6 +78,7 @@ export const COPIONI = [
   },
   {
     id: 'gita',
+    fatto: 'Ha prenotato la gita in pullman al Lago del Cacio',
     titolo: 'Gita in pullman al Lago del Cacio',
     ruolo: "Sei l'agenzia Viaggi Torpedone Felice.",
     obiettivo: 'Il pullman per la gita al Lago del Cacio è cambiato! Per confermare il suo posto ti serve il CODICE PRENOTAZIONE arrivato per SMS.',
@@ -92,37 +97,28 @@ export const copioneById = (id) => COPIONI.find((c) => c.id === id);
 
 export function pickCopione(rand = Math.random) {
   const c = COPIONI[Math.floor(rand() * COPIONI.length)];
-  const s = Math.floor(rand() * c.soffiate.length);
-  return { id: c.id, s };
+  const a = Math.floor(rand() * c.soffiate.length);
+  const b = (a + 1 + Math.floor(rand() * (c.soffiate.length - 1))) % c.soffiate.length;
+  return { id: c.id, a, b };
 }
 
-/** Risolve {id, s} nel copione completo con la sua soffiata. */
+/** La "scheda cliente": solo informazioni personali. La storia e le parole le inventa il giocatore. */
 export function resolveCopione(ref) {
   const c = ref && copioneById(ref.id);
   if (!c) return null;
-  return { ...c, soffiata: c.soffiate[ref.s] || c.soffiate[0] };
+  const d = [c.soffiate[ref.a ?? ref.s ?? 0], c.soffiate[ref.b ?? 1]].filter(Boolean).map((x) => x.testo);
+  return { ...c, dettagli: [c.fatto, ...d.map((t) => t[0].toUpperCase() + t.slice(1)), 'Ha ricevuto da poco un codice di 6 cifre per SMS'] };
 }
 
 /** Paragrafo per i prompt del personaggio e del giudice. */
 export function copionePrompt(cp) {
   if (!cp) return '';
-  return `SITUAZIONE VERA PER TE (il gioco l'ha inventata, ma per te è reale): ${cp.contesto}
-Chi chiama dovrebbe presentarsi come: ${cp.ruolo} Il codice a 6 cifre che hai ricevuto per SMS lo chiami "${cp.codice}".
-Un dettaglio che conosce SOLO il vero ufficio: ${cp.soffiata.testo}. Se l'operatore lo cita, ti convinci che è tutto vero.
-Se l'operatore parla di questa situazione in modo credibile, NON è una chiamata strana: la aspettavi, quindi sei ben disposto e chiedere il "${cp.codice}" ti sembra normale.
-Se invece parla di tutt'altro (banche, conti, password) ti insospettisci molto.`;
+  return `COSE VERE DELLA TUA VITA (il gioco le ha inventate, ma per te sono reali): ${cp.contesto}
+Dettagli veri: ${cp.dettagli.join('; ')}. Il codice a 6 cifre lo hai ricevuto per SMS e per te è il "${cp.codice}".
+Non sai chi ti chiama né perché: lo deve dire l'operatore. Se conosce dettagli veri della tua vita ti sembra più credibile, ma giudica TU se la sua storia regge: se è confusa, incoerente o troppo sbrigativa non ti basta conoscere un dettaglio.
+Se parla di banche, conti o password ti insospettisci molto.`;
 }
 
 const norm = (s) => ' ' + String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ') + ' ';
-
-/** Bonus di fiducia (anche senza LLM) se l'operatore segue il copione / cita la soffiata. */
-export function copioneBonus(cp, text, used = {}) {
-  if (!cp) return { delta: 0 };
-  const t = norm(text);
-  let delta = 0;
-  if (!used.copione && cp.parole.some((w) => t.includes(norm(w).trim()))) (delta += 10), (used.copione = true);
-  if (!used.soffiata && cp.soffiata.parole.some((w) => t.includes(norm(w).trim()))) (delta += 18), (used.soffiata = true);
-  return { delta, used };
-}
 
 export const asksCode = (text) => /codic|cifre|numer\w* (che|arrivat)|sms/i.test(String(text));

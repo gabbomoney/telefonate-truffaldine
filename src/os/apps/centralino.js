@@ -125,7 +125,7 @@ export class Centralino {
           <div class="live">${this.call.mode === 'live' ? 'VOCE LIVE' : 'IN LINEA'}</div>
           <div class="thinking hidden"><i>.</i><i>.</i><i>.</i></div>
         </div>
-        ${cp ? `<details class="copione" open><summary>📋 COPIONE · ${esc(cp.titolo)}</summary><p><b>${esc(cp.ruolo)}</b> ${esc(cp.obiettivo)}</p><p class="soffiata">🤫 Soffiata (convince tantissimo): ${esc(cp.soffiata.testo)}.</p><p class="hint">Presentati, racconta la storia, usa il punto debole, poi chiedi il <b>${esc(cp.codice)}</b>.</p></details>` : ''}
+        ${cp ? `<details class="copione" open><summary>🗂 SCHEDA CLIENTE · voci raccolte al bar</summary><ul>${cp.dettagli.map((d) => `<li>${esc(d)}</li>`).join('')}</ul><p class="hint">La storia e le parole sono tue. Il codice te lo detta a voce: segnatelo e scrivilo tu in SuperConnect.</p></details>` : ''}
         <canvas class="wave" width="600" height="68"></canvas>
         <div class="log"></div>
         <div class="noise status hidden" style="margin:6px 12px 0">La stampante urla: il chiamante si fida la metà!</div>
@@ -407,8 +407,9 @@ export class Centralino {
     this.pendingTyped = null;
     if (callerText && !this.curCaller) this.addMsg('caller', callerText, this.call.char.nome);
     this.curCaller = null;
+    if (this.call.status === 'code') return; // codice già dettato: si chiacchiera finché riattacchi tu
     if (this.call.status !== 'active') {
-      // il personaggio ha appena dettato il codice o salutato: si chiude
+      // il personaggio ha riattaccato: si chiude
       const end = () => setTimeout(() => this.end(true), 1200);
       if (this.live?.speaking) this.live.out.onIdle = end;
       else end();
@@ -432,7 +433,7 @@ export class Centralino {
     if (msg.delta && this.lastPlayerMsg) this.addDelta(this.lastPlayerMsg, msg.delta);
     if (msg.delta) msg.delta > 0 ? sfx.trustUp() : sfx.trustDown();
     this.renderTrust(msg.delta);
-    if (msg.event) c.status = msg.event === 'code' ? 'code' : 'hungup';
+    if (msg.event && c.status === 'active') c.status = msg.event === 'code' ? 'code' : 'hungup';
     if (msg.event === 'code' && msg.code) this.showCode(msg.code);
 
     if (c.mode === 'live' && this.live) {
@@ -447,7 +448,7 @@ export class Centralino {
     if (msg.line) {
       this.addMsg('caller', msg.line, c.char.nome);
       this.talk(msg.line).then(() => {
-        if (msg.event) setTimeout(() => this.end(true), msg.event === 'code' ? 2200 : 700);
+        if (msg.event === 'hungup') setTimeout(() => this.end(true), 700);
       });
     }
   }
@@ -465,8 +466,8 @@ export class Centralino {
 
   showCode(code) {
     const box = document.createElement('div');
-    box.className = 'codebox';
-    box.textContent = code.slice(0, 3) + ' ' + code.slice(3);
+    box.className = 'codebox small';
+    box.textContent = 'Ti sta dettando il codice: segnatelo! Poi puoi continuare a parlare o riattaccare.';
     this.el.log.after(box);
     this.ctx.onCode(code, this.call.char.nome);
     sfx.cash();

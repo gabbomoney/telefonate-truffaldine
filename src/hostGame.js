@@ -458,7 +458,7 @@ export class HostGame {
         // modalità testo: l'host fa rispondere il personaggio (anche per chi non ha nessuna chiave)
         const callId = p?.callId;
         const obj = this.callObjs.get(callId);
-        if (!obj || obj.busy || obj.status !== 'active') return;
+        if (!obj || obj.busy || obj.status === 'hungup') return; // dopo il codice si può continuare a parlare
         const text = String(msg.text || '').slice(0, 400).trim();
         if (!text) return;
         obj.busy = true;
