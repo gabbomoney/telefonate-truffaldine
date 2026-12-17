@@ -324,6 +324,7 @@ export class Centralino {
   async pttDown() {
     if (!this.call || this.pttOn || this.call.status === 'hungup') return; // dopo il codice si continua a parlare
     this.pttOn = true;
+    dispatchEvent(new CustomEvent('tt-ptt', { detail: true }));
     this.el.mic.classList.add('on');
     this.setStatus('');
     this.setPartial('');
@@ -339,6 +340,7 @@ export class Centralino {
       }
     } catch (e) {
       this.pttOn = false;
+      dispatchEvent(new CustomEvent('tt-ptt', { detail: false }));
       this.el?.mic.classList.remove('on');
       this.setStatus(e.message);
       this.ctx.notify?.({ kind: 'bad', icon: 'centralino', title: 'Microfono', text: e.message });
@@ -347,6 +349,7 @@ export class Centralino {
   async pttUp() {
     if (!this.pttOn) return;
     this.pttOn = false;
+    dispatchEvent(new CustomEvent('tt-ptt', { detail: false }));
     this.el?.mic.classList.remove('on');
     if (this.live) {
       this.el?.thinking.classList.remove('hidden');

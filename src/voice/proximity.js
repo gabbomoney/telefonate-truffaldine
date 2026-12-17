@@ -2,7 +2,7 @@
 // Alla scrivania, durante una telefonata, chi ti passa accanto sente PIANO te e il cliente.
 // Rete a maglia con le chiamate audio di PeerJS (WebRTC). Si invia sempre UNA traccia mixata.
 import { audioCtx, callBus } from './tts.js';
-import { micListeners } from './stt.js';
+import { micListeners, getMicStream, holdMic } from './stt.js';
 
 export class Proximity {
   constructor(net) {
@@ -14,6 +14,9 @@ export class Proximity {
     this.muted = localStorage.getItem('tt-muted') === '1';
     this.inCall = false;
     this.onChange = () => {};
+    this.ptt = false;
+    // premi-per-parlare della telefonata: i vicini ti sentono mentre parli al cliente
+    addEventListener('tt-ptt', (e) => ((this.ptt = !!e.detail), this._gains()));
     // se il microfono si spegne da solo (iPhone, cambio dispositivo) lo riaccende
     setInterval(() => {
       const t = this.mic?.getAudioTracks()[0];
@@ -21,6 +24,8 @@ export class Proximity {
         this.mic = null;
         this.setTalking(true);
       }
+      // chiamate vocali rimaste appese (rete che non si collega): si richiudono e si riprovano
+      for (const [id, e] of this.calls) if (!e.src && Date.now() - e.t0 > 15000) (e.call.close(), this.calls.delete(id));
     }, 2500);
   }
 
@@ -35,8 +40,8 @@ export class Proximity {
     this.muted = !!m;
     if (!this.muted) this.denied = false;
     localStorage.setItem('tt-muted', this.muted ? '1' : '0');
-    if (this.deskGain) this.deskGain.gain.value = this.muted ? 0 : 0.9;
     this.refresh();
+    this._gains();
     this.onChange();
   }
 
@@ -45,10 +50,18 @@ export class Proximity {
     if (this.inCall === !!on) return;
     this.inCall = !!on;
     this.refresh();
+    this._gains();
+  }
+
+  /** Volume del mio microfono verso gli altri: muto, in telefonata (solo mentre parli) o libero. */
+  _gains() {
+    if (!this.micGain) return;
+    this.micGain.gain.value = this.muted ? 0 : this.inCall ? (this.ptt ? 0.9 : 0) : 1;
   }
 
   refresh() {
-    const want = !this.muted && !this.inCall && !this.denied;
+    // il microfono resta aperto anche in telefonata (lo stesso del premi-per-parlare): si regola il volume
+    const want = !this.muted && !this.denied;
     if (want !== this.talking) this.setTalking(want);
   }
 
@@ -61,21 +74,11 @@ export class Proximity {
     const bleed = c.createGain();
     bleed.gain.value = 0.8;
     callBus().connect(bleed).connect(this.dest);
-    // microfono "in piedi"
-    this.walkGain = c.createGain();
-    this.walkGain.gain.value = 0;
-    this.walkGain.connect(this.dest);
-    // microfono della telefonata (premi per parlare): lo sentono i vicini
-    this.deskGain = c.createGain();
-    this.deskGain.gain.value = this.muted ? 0 : 0.9;
-    this.deskGain.connect(this.dest);
-    micListeners.add((stream) => {
-      if (this.deskSrcStream === stream) return;
-      try { this.deskSrc?.disconnect(); } catch {}
-      this.deskSrcStream = stream;
-      this.deskSrc = c.createMediaStreamSource(stream);
-      this.deskSrc.connect(this.deskGain);
-    });
+    // il mio microfono (unico, condiviso con la telefonata)
+    this.micGain = c.createGain();
+    this.micGain.gain.value = 0;
+    this.micGain.connect(this.dest);
+    micListeners.add((stream) => this._bind(stream));
     this.net.peer.on('call', (call) => {
       call.answer(this.dest.stream);
       this._track(call);
@@ -93,7 +96,7 @@ export class Proximity {
     const gain = audioCtx().createGain();
     gain.gain.value = 0;
     gain.connect(audioCtx().destination);
-    const entry = { call, audio, gain };
+    const entry = { call, audio, gain, t0: Date.now() };
     this.calls.set(call.peer, entry);
     call.on('stream', (remote) => {
       audio.srcObject = remote;
@@ -101,6 +104,9 @@ export class Proximity {
       try { entry.src?.disconnect(); } catch {}
       entry.src = audioCtx().createMediaStreamSource(remote);
       entry.src.connect(gain);
+      entry.an = audioCtx().createAnalyser();
+      entry.an.fftSize = 512;
+      entry.src.connect(entry.an);
     });
     const drop = () => {
       if (this.calls.get(call.peer) !== entry) return;
@@ -136,14 +142,24 @@ export class Proximity {
     if (this.talking !== !!this.mic) this.setTalking(this.talking);
   }
 
+  _bind(stream) {
+    if (!stream || this.micStream === stream) return;
+    try { this.micSrc?.disconnect(); } catch {}
+    this.micStream = stream;
+    this.micSrc = audioCtx().createMediaStreamSource(stream);
+    this.micSrc.connect(this.micGain);
+    this.micAn = audioCtx().createAnalyser();
+    this.micAn.fftSize = 512;
+    this.micSrc.connect(this.micAn);
+  }
+
   async _apply() {
     if (this.talking && !this.mic) {
       try {
-        // Niente cancellazione dell'eco: su Mac (e su molti telefoni) mette tutto l'audio in "modalità chiamata"
-        // e abbassa quasi a zero il resto dei suoni del gioco: voci dei clienti mute.
-        this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
-        this.walkSrc = audioCtx().createMediaStreamSource(this.mic);
-        this.walkSrc.connect(this.walkGain);
+        // stesso microfono della telefonata, senza cancellazione dell'eco (su Mac e iPhone abbassava tutti i suoni)
+        this.mic = await getMicStream();
+        holdMic(true);
+        this._bind(this.mic);
       } catch {
         this.talking = false;
         this.denied = true; // niente richieste a raffica: si riprova solo quando premi di nuovo il pulsante
@@ -151,12 +167,25 @@ export class Proximity {
       }
     }
     if (!this.talking && this.mic) {
-      try { this.walkSrc?.disconnect(); } catch {}
-      this.mic.getTracks().forEach((t) => t.stop());
+      holdMic(false);
       this.mic = null;
-      this.walkSrc = null;
     }
-    this.walkGain.gain.value = this.talking ? 1 : 0;
+    this._gains();
+  }
+
+  /** Livelli voce: il mio microfono e chi sto sentendo (per l'indicatore sul pulsante). */
+  levels() {
+    const rms = (an) => {
+      if (!an) return 0;
+      const b = new Float32Array(an.fftSize);
+      an.getFloatTimeDomainData(b);
+      let x = 0;
+      for (const v of b) x += v * v;
+      return Math.sqrt(x / b.length);
+    };
+    const others = {};
+    for (const [id, e] of this.calls) others[id] = rms(e.an) * e.gain.gain.value;
+    return { me: this.talking && this.micGain?.gain.value > 0 ? rms(this.micAn) : 0, others, linked: [...this.calls.values()].filter((e) => e.src).length };
   }
 
   /** Volume in base alla distanza, come dal vivo: pieno entro 2 m, poi cala fino a ~13 m.

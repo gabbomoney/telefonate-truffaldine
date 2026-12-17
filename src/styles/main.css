@@ -467,3 +467,4 @@ body.mobile .phone .copione { margin: 6px 10px 0; padding: 4px 8px; }
 body.mobile #notifs .notif:not(:first-child) { display: none; }
 body.mobile .notif { grid-template-columns: 26px 1fr; gap: 8px; opacity: .97; }
 body.mobile .notif span, body.mobile .notif p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; }
+.mute.speaking { box-shadow: 0 0 0 3px #7ef0b0, 0 0 14px #7ef0b0 !important; }

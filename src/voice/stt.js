@@ -39,7 +39,14 @@ let preferredMic = null; // microfono non Bluetooth, se esiste
 /** Chi vuole sapere quando il microfono della telefonata si accende (chat di prossimità). */
 export const micListeners = new Set();
 
-export function releaseMic() {
+// Un solo microfono per tutto il gioco (telefonata + chat vocale): su iPhone due microfoni insieme
+// si spengono a vicenda. Finché la chat vocale lo "tiene", non si spegne.
+let held = false;
+export function holdMic(on) {
+  held = !!on;
+}
+export function releaseMic(force = false) {
+  if (held && !force) return;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
 }
@@ -59,7 +66,7 @@ export async function getMicStream() {
       const devs = (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === 'audioinput' && x.deviceId && x.deviceId !== 'default' && x.deviceId !== 'communications');
       const alt = devs.find((x) => !BT.test(x.label));
       if (alt) {
-        releaseMic();
+        releaseMic(true);
         preferredMic = alt.deviceId;
         stream = await navigator.mediaDevices.getUserMedia(constraints(alt.deviceId));
       }

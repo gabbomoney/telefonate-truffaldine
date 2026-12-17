@@ -448,6 +448,18 @@ const toggleMute = () => {
 for (const id of ['btnMute', 'mMute', 'walkMute']) $(id).addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), toggleMute()));
 addEventListener('keydown', (e) => e.code === 'KeyM' && !e.target.closest?.('input, textarea, select') && state?.phase === 'day' && toggleMute());
 renderMute();
+// indicatore voce: il pulsante si illumina quando parli, e mostra chi stai sentendo
+setInterval(() => {
+  if (!state || state.phase === 'lobby' || !prox.ready) return;
+  const L = prox.levels();
+  const who = Object.entries(L.others).filter(([, v]) => v > 0.01).map(([id]) => state.players[id]?.name).filter(Boolean);
+  for (const id of ['btnMute', 'mMute', 'walkMute']) {
+    const el = $(id);
+    el.classList.toggle('speaking', L.me > 0.02);
+    const base = prox.muted || prox.denied ? '🔇' : '🎙';
+    el.textContent = (id === 'btnMute' ? base + (prox.muted || prox.denied ? ' Muto' : ' Voce') : base) + (who.length ? ' 🔊 ' + who.join(', ') : '');
+  }
+}, 200);
 $('ovHang').onclick = () => {
   centralino?.hangup();
   enterWalk();
