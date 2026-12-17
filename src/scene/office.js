@@ -695,6 +695,8 @@ export function createOffice(container, opts = {}) {
   const keys = new Set();
   let inputEnabled = true;
   const joy = { x: 0, z: 0 };
+  let camYaw = Math.PI;
+  let lastDrag = 0;
   addEventListener('keydown', (e) => {
     if (e.target.closest?.('input, textarea, select')) return;
     keys.add(e.code);
@@ -731,7 +733,7 @@ export function createOffice(container, opts = {}) {
         scene.add(a);
         avatars.set(p.id, a);
       }
-      if (p.id !== myId) Object.assign(a.userData, { tx: p.x, tz: p.z, try: p.ry, mode: p.mode, anim: p.anim });
+      if (p.id !== myId) Object.assign(a.userData, { tx: p.x, tz: p.z, ty: p.y || 0, try: p.ry, mode: p.mode, anim: p.anim });
       a.userData.inCall = !!p.callId;
       a.userData.desk = p.desk;
     }
@@ -754,6 +756,17 @@ export function createOffice(container, opts = {}) {
   let last = performance.now();
   let t = 0;
   const camTarget = new THREE.Vector3(0, 0.4, 0);
+  // trascinando lo schermo (mouse o dito) si gira la visuale
+  let dragX = null;
+  renderer.domElement.style.touchAction = 'none';
+  renderer.domElement.addEventListener('pointerdown', (e) => view === 'walk' && (dragX = e.clientX));
+  addEventListener('pointermove', (e) => {
+    if (dragX == null) return;
+    camYaw -= (e.clientX - dragX) * 0.006;
+    dragX = e.clientX;
+    lastDrag = performance.now();
+  });
+  addEventListener('pointerup', () => (dragX = null));
   function frame() {
     requestAnimationFrame(frame);
     const now = performance.now();
@@ -764,6 +777,12 @@ export function createOffice(container, opts = {}) {
 
     // movimento locale
     let mx = 0, mz = 0;
+    // salto
+    if (me.y > 0 || me.vy) {
+      me.vy -= 18 * dt;
+      me.y += me.vy * dt;
+      if (me.y <= 0) (me.y = 0), (me.vy = 0);
+    }
     if (inputEnabled && me.mode === 'walk' && (joy.x || joy.z)) {
       mx = joy.x;
       mz = joy.z;
@@ -779,8 +798,12 @@ export function createOffice(container, opts = {}) {
       const analog = Math.min(1, len); // joystick: più lo spingi, più corri
       const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || (joy.x || joy.z ? analog > 0.92 : false);
       const speed = (run ? 6.2 : 3.8 * (joy.x || joy.z ? Math.max(0.45, analog) : 1)) * (me.caffeine > 0 ? 1.35 : 1);
-      [me.x, me.z] = collide(me.x + (mx / len) * speed * dt, me.z + (mz / len) * speed * dt);
-      me.ry = Math.atan2(mx, mz);
+      // movimento relativo alla telecamera (dietro le spalle)
+      const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
+      const dx = (fx * -mz + -fz * mx) / len, dz = (fz * -mz + fx * mx) / len;
+      [me.x, me.z] = collide(me.x + dx * speed * dt, me.z + dz * speed * dt);
+      me.ry = Math.atan2(dx, dz);
+      if (performance.now() - lastDrag > 1500 && mz < -0.3 * len) camYaw = lerpAngle(camYaw, me.ry, 0.03);
     }
     if (me.caffeine > 0) me.caffeine -= dt;
 
@@ -797,12 +820,14 @@ export function createOffice(container, opts = {}) {
       } else if (mine) {
         a.position.x = me.x;
         a.position.z = me.z;
+        a.position.y = me.y || 0;
         a.rotation.y = lerpAngle(a.rotation.y, me.ry, 0.25);
         moving = me.moving;
       } else {
         const ox = a.position.x, oz = a.position.z;
         a.position.x += (u.tx - a.position.x) * 0.2;
         a.position.z += (u.tz - a.position.z) * 0.2;
+        a.position.y += ((u.ty || 0) - a.position.y) * 0.3;
         a.rotation.y = lerpAngle(a.rotation.y, u.try, 0.2);
         moving = Math.hypot(a.position.x - ox, a.position.z - oz) > 0.004;
       }
@@ -877,11 +902,15 @@ export function createOffice(container, opts = {}) {
 
     // render
     if (view === 'walk') {
-      const portrait = camera.aspect < 1;
-      const want = portrait ? new THREE.Vector3(me.x * 0.85, 13.5, me.z * 0.6 + 10.5) : new THREE.Vector3(me.x * 0.55, 10.5, me.z * 0.45 + 9.2);
-      camera.position.lerp(want, 0.08);
-      camTarget.lerp(new THREE.Vector3(me.x * 0.75, 0.4, me.z * 0.6 - 1.4), 0.1);
+      // terza persona, dietro le spalle
+      const back = camera.aspect < 1 ? 3.6 : 3.2;
+      const want = new THREE.Vector3(me.x - Math.sin(camYaw) * back, (me.y || 0) + 2.1, me.z - Math.cos(camYaw) * back);
+      want.x = Math.max(-ROOM.w / 2 + 0.4, Math.min(ROOM.w / 2 - 0.4, want.x));
+      want.z = Math.max(-ROOM.d / 2 + 0.4, Math.min(ROOM.d / 2 - 0.2, want.z));
+      camera.position.lerp(want, 0.18);
+      camTarget.lerp(new THREE.Vector3(me.x + Math.sin(camYaw) * 2.5, (me.y || 0) + 1.25, me.z + Math.cos(camYaw) * 2.5), 0.25);
       camera.lookAt(camTarget);
+      if (camera.fov !== 68) (camera.fov = 68), camera.updateProjectionMatrix();
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, renderer.domElement.clientWidth, renderer.domElement.clientHeight);
       if (mobile) renderer.render(scene, camera);
@@ -924,7 +953,8 @@ export function createOffice(container, opts = {}) {
       if (mode === 'walk' && p) {
         const seat = DESKS[p.desk].seat;
         [me.x, me.z] = collide(seat.x, seat.z + 0.5);
-        me.ry = 0;
+        me.ry = Math.PI;
+        camYaw = Math.PI;
       }
     },
     setJoystick(x, z) {
@@ -937,8 +967,11 @@ export function createOffice(container, opts = {}) {
     caffeinate() {
       me.caffeine = 25;
     },
+    jump() {
+      if (me.mode === 'walk' && !me.y) me.vy = 6.5;
+    },
     getMe() {
-      return { x: me.x, z: me.z, ry: me.ry, anim: me.moving ? 'walk' : '', mode: me.mode };
+      return { x: me.x, z: me.z, y: Math.round((me.y || 0) * 100) / 100, ry: me.ry, anim: me.moving ? 'walk' : '', mode: me.mode };
     },
     update(s) {
       state = s;

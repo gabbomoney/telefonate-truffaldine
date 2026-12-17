@@ -8,6 +8,8 @@ import { speak, shutUp, onVoiceStatus, preloadNeural, neuralInfo } from './voice
 import { PushToTalk, diagnoseMic, maybePreloadWhisper } from './voice/stt.js';
 import { mintLiveToken, performText, friendlyError, DEFAULT_LIVE_MODEL } from './voice/live.js';
 import { applyDeviceClass, isMobile } from './device.js';
+import { Proximity } from './voice/proximity.js';
+const prox = new Proximity(net);
 import { sfx } from './sfx.js';
 import { Face } from './art/face.js';
 import { icon, GLYPH } from './art/icons.js';
@@ -384,6 +386,7 @@ function enterDesk(first) {
   show('wallpaper');
   show('desktop');
   office.setMode('desk');
+  prox.setTalking(false);
   if (first) {
     openCam();
     openSuperConnect();
@@ -405,6 +408,8 @@ function enterWalk() {
   office.setMode('walk');
   office.setView('walk');
   sfx.pickup();
+  prox.init();
+  prox.setTalking(true); // in piedi gli amici vicini ti sentono
 }
 $('btnStart2').onclick = () => enterWalk();
 
@@ -639,6 +644,11 @@ function onState(s) {
   if (camTs) camTs.textContent = `${clock} · G${s.day}`;
 
   centralino?.onState(s);
+  if (s.phase === 'day') {
+    prox.init();
+    prox.sync(Object.keys(s.players));
+    prox.updateVolumes(mode === 'walk' ? office.getMe() : s.players[myId] || { x: 0, z: 0 }, s.players);
+  }
   alertTask('phone', !centralino?.active && s.queue.length > 0, s.queue.length || 0);
   const now = performance.now();
   if (s.phase === 'day' && mode === 'desk' && s.queue.length && !centralino?.active && now - lastRingSfx > 2600) {
@@ -684,6 +694,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (mode !== 'walk' || state?.phase !== 'day') return;
+  if (e.code === 'Space') (e.preventDefault(), office.jump());
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyF') throwBall();
 });
@@ -749,8 +760,9 @@ function throwBall() {
   joy.addEventListener('pointercancel', end);
   $('actE').addEventListener('pointerdown', (e) => (e.preventDefault(), interact()));
   $('actF').addEventListener('pointerdown', (e) => (e.preventDefault(), throwBall()));
+  $('actJ').addEventListener('pointerdown', (e) => (e.preventDefault(), office.jump()));
   // iPhone: niente menu "Copia" o selezione tenendo premuto
-  for (const el of [joy, $('actE'), $('actF'), $('walk-hud')]) {
+  for (const el of [joy, $('actE'), $('actF'), $('actJ'), $('walk-hud')]) {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('touchstart', (e) => e.target.closest('input') || e.preventDefault(), { passive: false });
   }
@@ -770,7 +782,7 @@ function openBoss(stats, text) {
   office.setView('walk');
   if (!bossFace) bossFace = new Face($('bossFace'), BOSS_LOOK);
   bossFace.setExpression(stats.passed ? 'sospettoso' : 'furioso');
-  $('bossVerdict').textContent = stats.passed ? `Quota fatta: €${stats.money}` : `Licenziati! €${stats.money} / €${stats.quota}`;
+  $('bossVerdict').textContent = stats.passed ? `Quota fatta: €${stats.money}` : stats.warning ? `Richiamo! €${stats.money} / €${stats.quota}` : `Licenziati! €${stats.money} / €${stats.quota}`;
   $('bossVerdict').className = 'verdict ' + (stats.passed ? 'pass' : 'fail');
   $('bossStats').innerHTML =
     '<tr><th>Operatore</th><th>Chiamate</th><th>Codici</th><th>Missioni</th><th>Multe</th><th>€</th></tr>' +
@@ -779,7 +791,7 @@ function openBoss(stats, text) {
       .join('');
   show('btnNext', !!text && net.isHost);
   show('bossWait', !!text && !net.isHost);
-  $('btnNext').textContent = stats.passed ? `Giorno ${stats.day + 1}: quota più alta` : 'Ricomincia dal giorno 1';
+  $('btnNext').textContent = stats.passed ? `Giorno ${stats.day + 1}: quota più alta` : stats.warning ? `Riprova il giorno ${stats.day} (ultima possibilità)` : 'Ricomincia dal giorno 1';
   if (!text) {
     $('bossText').textContent = 'Il Commendatore sta finendo la pizza… *mastica*';
     return;

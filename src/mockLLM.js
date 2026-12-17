@@ -83,7 +83,7 @@ export async function mockBossSpeech(stats, rand = Math.random) {
     if (worst) s += `${worst.name}, ti ho visto fissare il telefono come una vongola fissa il mare! `;
     const fined = stats.players.find((p) => p.fines > 0);
     if (fined) s += `E ${fined.name} che passeggia per l'ufficio come fosse il lungomare! `;
-    s += 'SIETE TUTTI LICENZIATI! Fuori! E restituite le sedie!';
+    s += stats.warning ? 'Questo è un RICHIAMO! Domani rifate la giornata e se sbagliate ancora vi licenzio tutti!' : 'SIETE TUTTI LICENZIATI! Fuori! E restituite le sedie!';
   }
   return JSON.stringify({ discorso: s });
 }

@@ -199,7 +199,7 @@ export async function judgeTurn(call, userText, callerText) {
   for (const model of [s.judgeModel, s.geminiModel]) {
     try {
       const d = parseLLMJson(await gemini(s, system, [], user, model));
-      return { delta: clamp(Math.round(Number(d.delta_fiducia) || 0), -20, 10), umore: String(d.umore || 'neutro').slice(0, 20) };
+      return { delta: clamp(Math.round(Number(d.delta_fiducia) || 0), -20, ['facile', 'media'].includes(call.char.difficolta) ? 14 : 10), umore: String(d.umore || 'neutro').slice(0, 20) };
     } catch (e) {
       console.warn('[giudice]', model, e.message);
     }

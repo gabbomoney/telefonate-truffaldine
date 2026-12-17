@@ -7,10 +7,10 @@ import { DESKS, SPOTS, BOSS_PATH, STAIRS, dist } from './layout.js';
 export const COLORS = ['#ff6b5b', '#3fe0d0', '#ffd166', '#b28dff', '#7ef0b0', '#ff8fd1'];
 export const MAX_PLAYERS = 6;
 const RING_TIMEOUT = 26;
-export const BASE_QUOTA = 1200;
+export const BASE_QUOTA = 700;
 
 export function quotaFor(day) {
-  return Math.round((BASE_QUOTA * Math.pow(1.55, day - 1)) / 50) * 50;
+  return Math.round((BASE_QUOTA * Math.pow(1.35, day - 1)) / 50) * 50;
 }
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -160,7 +160,9 @@ export class HostGame {
     s.queue = [];
     s.boss.visible = false;
     const passed = s.money >= s.quota;
+    s.strikes = passed ? 0 : (s.strikes || 0) + 1;
     const stats = {
+      warning: !passed && s.strikes < 2, // primo fallimento: solo un richiamo
       day: s.day,
       quota: s.quota,
       money: s.money,
@@ -175,7 +177,9 @@ export class HostGame {
   nextDay() {
     const s = this.state;
     if (s.phase !== 'eval') return;
-    s.day = s.money >= s.quota ? s.day + 1 : 1;
+    if (s.money >= s.quota) s.day += 1;
+    else if ((s.strikes || 0) >= 2) (s.day = 1), (s.strikes = 0); // licenziati: si riparte da capo
+    // altrimenti (richiamo) si ripete lo stesso giorno
     this.startDay();
   }
 
@@ -417,6 +421,7 @@ export class HostGame {
         p.z = +msg.z || 0;
         p.ry = +msg.ry || 0;
         p.anim = String(msg.anim || '').slice(0, 12);
+        p.y = +msg.y || 0;
         if (msg.mode === 'walk' && p.callId) break; // non ci si alza durante una chiamata
         if (msg.mode === 'desk' || msg.mode === 'walk') p.mode = msg.mode;
         break;

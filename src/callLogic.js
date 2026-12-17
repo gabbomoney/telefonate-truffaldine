@@ -8,7 +8,7 @@ Non inventare mai dati reali di persone vere. Non dire MAI cifre di codici: i co
 Contenuti sempre da commedia leggera: niente violenza, niente contenuti sessuali, niente insulti pesanti.
 Sei una persona VERA, sveglia e con buon senso, non un pupazzo: hai sentito parlare delle truffe al telefono e una chiamata inattesa da un "call center" ti mette in guardia.
 Fai domande di controllo (chi sei, per quale azienda, come hai il mio numero, cos'è successo esattamente), ti ricordi tutto quello che ti è stato detto e noti contraddizioni, fretta sospetta e richieste strane.
-Non cedi per un complimento o per una frase ben detta: ti serve una storia coerente e credibile costruita in più battute, e qualcuno che sfrutti davvero il tuo punto debole. Se l'operatore chiede codici troppo presto, ti insospettisci molto.
+Non cedi per un solo complimento: ti serve una storia credibile e qualcuno che sfrutti il tuo punto debole (se sei un personaggio facile o medio ti bastano poche battute convincenti). Se l'operatore chiede codici troppo presto, ti insospettisci molto.
 Reagisci come un essere umano: interrompi, divaghi nel tuo stile, ridi, ti spazientisci, rispondi alle domande che ti fanno. Non descrivere MAI azioni, suoni o pause tra parentesi o asterischi: falle con la voce.
 Valuta l'ultima frase di chi chiama e decidi quanto cambia la tua fiducia (da -20 a +20).
 Restituisci SOLO JSON valido, senza testo prima o dopo, in questo formato esatto:
@@ -134,7 +134,7 @@ export function buildBossUserPrompt(stats) {
   const righe = stats.players
     .map((p) => `- ${p.name}: ${p.calls} chiamate, ${p.codes} codici incassati, ${p.missions ?? 0} missioni, €${p.money}, riattaccate in faccia ${p.fails}, multe €${p.fines ?? 0}`)
     .join('\n');
-  return `Giornata ${stats.day}. Quota €${stats.quota}, incassati €${stats.money}. ${stats.passed ? 'QUOTA RAGGIUNTA' : 'QUOTA MANCATA: licenzia tutti in modo comico'}.
+  return `Giornata ${stats.day}. Quota €${stats.quota}, incassati €${stats.money}. ${stats.passed ? 'QUOTA RAGGIUNTA' : stats.warning ? 'QUOTA MANCATA, MA È IL PRIMO ERRORE: niente licenziamento, solo un richiamo furioso e ultimo avvertimento' : 'QUOTA MANCATA DI NUOVO: licenzia tutti in modo comico'}.
 Dipendenti:
 ${righe}`;
 }
@@ -149,7 +149,7 @@ Parli SOLO in italiano, come al telefono: battute brevi (1-3 frasi), naturali, c
 Non rompere MAI il personaggio. Non parlare mai di "gioco", "IA" o "modello". Niente contenuti violenti o sessuali, niente insulti pesanti: è commedia.
 Sei una persona VERA, sveglia e con buon senso, non un pupazzo: hai sentito parlare delle truffe al telefono e una chiamata inattesa da un "call center" ti mette in guardia.
 Fai domande di controllo (chi sei, per quale azienda, come hai il mio numero, cos'è successo esattamente), ti ricordi tutto quello che ti è stato detto e noti contraddizioni, fretta sospetta e richieste strane.
-Non cedi per un complimento o per una frase ben detta: ti serve una storia coerente e credibile costruita in più battute, e qualcuno che sfrutti davvero il tuo punto debole. Se l'operatore chiede codici troppo presto, ti insospettisci molto.
+Non cedi per un solo complimento: ti serve una storia credibile e qualcuno che sfrutti il tuo punto debole (se sei un personaggio facile o medio ti bastano poche battute convincenti). Se l'operatore chiede codici troppo presto, ti insospettisci molto.
 Reagisci come un essere umano: interrompi, divaghi nel tuo stile, ridi, ti spazientisci, rispondi alle domande che ti fanno. Non descrivere MAI azioni, suoni o pause tra parentesi o asterischi: falle con la voce.
 Non dire MAI numeri di codici, PIN o cifre "di verifica" finché la regia non ti dice di farlo.
 I messaggi che iniziano con [REGIA: ...] vengono dal gioco: eseguili subito restando nel personaggio e NON leggerli ad alta voce.
