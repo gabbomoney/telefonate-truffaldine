@@ -139,7 +139,9 @@ export class Proximity {
   async _apply() {
     if (this.talking && !this.mic) {
       try {
-        this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        // Niente cancellazione dell'eco: su Mac (e su molti telefoni) mette tutto l'audio in "modalità chiamata"
+        // e abbassa quasi a zero il resto dei suoni del gioco: voci dei clienti mute.
+        this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
         this.walkSrc = audioCtx().createMediaStreamSource(this.mic);
         this.walkSrc.connect(this.walkGain);
       } catch {
