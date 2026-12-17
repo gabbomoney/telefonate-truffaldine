@@ -391,7 +391,7 @@ export function createVoiceOutput(effect = 'telefono', volume = 1) {
       src.buffer = ab;
       src.connect(chain.input);
       // margine iniziale (e dopo un vuoto) per assorbire i ritardi di rete: niente voce a scatti
-      const at = endAt > c.currentTime ? endAt : c.currentTime + (sources.length ? 0.08 : 0.18);
+      const at = endAt > c.currentTime + 0.02 ? endAt : c.currentTime + (sources.length ? 0.35 : 0.5);
       src.start(at);
       endAt = at + ab.duration;
       sources.push(src);
