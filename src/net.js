@@ -5,6 +5,15 @@ import Peer from 'peerjs';
 
 const PREFIX = 'telefonate-truffaldine-v1-';
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+// Più server per "bucare" le reti difficili (dati mobili, wifi aziendali): se il collegamento
+// diretto non riesce, il traffico passa da un relay TURN gratuito.
+const ICE = {
+  iceServers: [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+    { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+  ],
+};
 
 export function randomRoom() {
   let s = '';
@@ -30,11 +39,12 @@ export class Net {
 
   _newPeer(id) {
     return new Promise((resolve, reject) => {
-      const peer = id ? new Peer(id, { debug: 1 }) : new Peer({ debug: 1 });
+      const opts = { debug: 1, config: ICE };
+      const peer = id ? new Peer(id, opts) : new Peer(opts);
       const t = setTimeout(() => {
         peer.destroy();
         reject(new Error('timeout'));
-      }, 9000);
+      }, 15000);
       peer.on('open', (pid) => {
         clearTimeout(t);
         resolve(peer);
@@ -81,17 +91,40 @@ export class Net {
     conn.on('error', gone);
   }
 
-  async join(room) {
+  async join(room, onTry = () => {}) {
     this.isHost = false;
     this.room = room.toUpperCase().trim();
-    this.peer = await this._newPeer();
-    this.myId = this.peer.id;
-    await new Promise((resolve, reject) => {
+    let lastErr;
+    // fino a 3 tentativi: sulle reti lente il primo collegamento a volte non va
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      onTry(attempt);
+      try {
+        if (!this.peer || this.peer.destroyed || this.peer.disconnected) {
+          try { this.peer?.destroy(); } catch {}
+          this.peer = await this._newPeer();
+        }
+        this.myId = this.peer.id;
+        await this._connectHost();
+        return;
+      } catch (e) {
+        lastErr = e;
+        if (e.fatal) break; // la stanza non esiste: inutile riprovare
+        try { this.peer?.destroy(); } catch {}
+        this.peer = null;
+      }
+    }
+    throw lastErr;
+  }
+
+  _connectHost() {
+    return new Promise((resolve, reject) => {
       const conn = this.peer.connect(PREFIX + this.room, { reliable: true });
-      const t = setTimeout(() => reject(new Error('Stanza non trovata o host irraggiungibile.')), 9000);
+      const t = setTimeout(() => (conn.close(), reject(new Error('Host irraggiungibile (rete lenta o bloccata).'))), 20000);
       this.peer.on('error', (e) => {
         clearTimeout(t);
-        reject(new Error(e.type === 'peer-unavailable' ? `La stanza ${this.room} non esiste.` : `Errore di rete: ${e.type}`));
+        const err = new Error(e.type === 'peer-unavailable' ? `La stanza ${this.room} non esiste (controlla il codice, o chi l'ha aperta ha chiuso il gioco o spento lo schermo).` : `Errore di rete: ${e.type}`);
+        err.fatal = e.type === 'peer-unavailable';
+        reject(err);
       });
       conn.on('open', () => {
         clearTimeout(t);
@@ -99,7 +132,7 @@ export class Net {
         resolve();
       });
       conn.on('data', (msg) => this.onMessage(msg));
-      conn.on('close', () => this.onDisconnect());
+      conn.on('close', () => this.hostConn === conn && this.onDisconnect());
     });
   }
 

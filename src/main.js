@@ -126,7 +126,7 @@ $('btnJoin').onclick = async () => {
   if (code.length !== 4) return ($('menuStatus').textContent = 'Il codice stanza ha 4 lettere.');
   $('menuStatus').textContent = `Busso alla stanza ${code}…`;
   try {
-    await net.join(code);
+    await net.join(code, (n) => n > 1 && ($('menuStatus').textContent = `Busso alla stanza ${code}… (tentativo ${n} di 3)`));
     myId = net.myId;
     office.setMyId(myId);
     net.onDisconnect = () => {
@@ -915,3 +915,16 @@ window.__tt = {
   walk: enterWalk,
   desk: () => enterDesk(false),
 };
+
+// Schermo sempre acceso durante la partita: se il telefono di chi ha aperto l'ufficio si spegne, la stanza cade per tutti.
+let wakeLock = null;
+async function keepAwake() {
+  try {
+    if (state?.phase && state.phase !== 'lobby' && !wakeLock && document.visibilityState === 'visible') {
+      wakeLock = await navigator.wakeLock?.request('screen');
+      wakeLock?.addEventListener('release', () => (wakeLock = null));
+    }
+  } catch {}
+}
+document.addEventListener('visibilitychange', keepAwake);
+addEventListener('pointerdown', keepAwake, { passive: true });
