@@ -36,6 +36,9 @@ const BT = /airpods|bluetooth|buds|headset|hands-free|handsfree|bose|sony|jbl|be
 let preferredMic = null; // microfono non Bluetooth, se esiste
 
 /** Spegne il microfono: le cuffie Bluetooth tornano subito in alta qualità. */
+/** Chi vuole sapere quando il microfono della telefonata si accende (chat di prossimità). */
+export const micListeners = new Set();
+
 export function releaseMic() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
@@ -61,6 +64,7 @@ export async function getMicStream() {
         stream = await navigator.mediaDevices.getUserMedia(constraints(alt.deviceId));
       }
     }
+    for (const f of micListeners) try { f(stream); } catch {}
     return stream;
   } catch (e) {
     const map = {

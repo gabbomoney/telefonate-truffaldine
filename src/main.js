@@ -564,7 +564,7 @@ net.onMessage = (msg) => {
       postit.length = 0;
       renderPostit();
       enterDesk(!centralino);
-      bigText(`GIORNO ${msg.day}`);
+      bigText(msg.timed ? 'VIA! CHI INCASSA DI PIÙ VINCE' : 'VIA! PARTITA LIBERA');
       break;
     case 'evalStart':
       centralino?.end(false);
@@ -624,24 +624,32 @@ function onState(s) {
   if (s.phase === 'day' && mode === 'boss') enterDesk(false);
 
   const me = s.players[myId];
-  const mm = Math.floor(s.timeLeft / 60);
-  const ss = String(Math.floor(s.timeLeft % 60)).padStart(2, '0');
-  const frac = 1 - s.timeLeft / s.dayLength;
+  const shown = s.dayLength ? s.timeLeft : s.elapsed || 0;
+  const mm = Math.floor(shown / 60);
+  const ss = String(Math.floor(shown % 60)).padStart(2, '0');
+  const frac = s.dayLength ? 1 - s.timeLeft / s.dayLength : ((s.elapsed || 0) % 600) / 600;
+  const ranking = Object.values(s.players).sort((a, b) => b.money - a.money);
+  const pos = Math.max(1, ranking.findIndex((p) => p.id === myId) + 1);
+  const leader = ranking[0];
+  const timeTxt = s.dayLength ? `${mm}:${ss}` : `∞ ${mm}:${ss}`;
   const mins = 9 * 60 + Math.floor(frac * 9 * 60);
   const clock = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
   office.setClock(clock);
   $('trayPersonal').textContent = `PERSONALE €${me?.money ?? 0}`;
-  $('trayTeam').textContent = `SQUADRA €${s.money} / QUOTA €${s.quota}`;
-  $('trayQuota').style.width = Math.min(100, (s.money / s.quota) * 100) + '%';
-  $('trayReview').textContent = `RIUNIONE COL CAPO ${mm}:${ss}`;
-  $('trayClock').innerHTML = `${clock}<small>Giorno ${s.day}</small>`;
-  $('trayClock').classList.toggle('late', s.timeLeft < 30 && s.phase === 'day');
-  $('walkQuota').textContent = `€${s.money} / €${s.quota}`;
-  $('mTeam').textContent = `€${s.money}/€${s.quota}`;
-  $('mTime').textContent = `${mm}:${ss}`;
-  $('walkTime').textContent = `${mm}:${ss}`;
-  $('walkTime').classList.toggle('red', s.timeLeft < 30);
-  if (camTs) camTs.textContent = `${clock} · G${s.day}`;
+  const late = !!s.dayLength && s.timeLeft < 30 && s.phase === 'day';
+  $('trayTeam').textContent = pos === 1 ? `1° POSTO${ranking.length > 1 ? ` · 2° ${ranking[1].name} €${ranking[1].money}` : ''}` : `${pos}° · IN TESTA ${leader?.name} €${leader?.money}`;
+  $('trayQuota').style.width = Math.min(100, leader?.money ? ((me?.money ?? 0) / leader.money) * 100 : 0) + '%';
+  $('trayReview').textContent = s.dayLength ? `FINE TRA ${timeTxt}` : `PARTITA LIBERA ${mm}:${ss}`;
+  $('trayClock').innerHTML = `${clock}<small>${pos}° posto</small>`;
+  $('trayClock').classList.toggle('late', late);
+  $('walkQuota').textContent = `€${me?.money ?? 0} · ${pos}°`;
+  $('mTeam').textContent = `€${me?.money ?? 0} · ${pos}°`;
+  $('mTime').textContent = timeTxt;
+  $('walkTime').textContent = timeTxt;
+  $('walkTime').classList.toggle('red', late);
+  show('btnEnd', net.isHost && s.phase === 'day');
+  show('mEnd', net.isHost && s.phase === 'day');
+  if (camTs) camTs.textContent = `${clock} · ${pos}°`;
 
   centralino?.onState(s);
   if (s.phase === 'day') {
@@ -673,6 +681,8 @@ setInterval(() => {
   if (mode !== 'walk') return;
   const it = office.nearest();
   const p = $('walkPrompt');
+  $('actE').classList.toggle('idle', !it);
+  $('actELbl').textContent = it ? it.short || it.label.split(' ')[0].toUpperCase().slice(0, 9) : 'USA';
   if (it) {
     p.innerHTML = `<kbd>E</kbd>${esc(it.label)}`;
     p.classList.toggle('urgent', !!it.urgent);
@@ -711,7 +721,10 @@ function interact() {
   } else if (it.id === 'door') {
     sfx.bang();
     bossSay(['OCCUPATO! Sto mangiando!', 'Chi è?! Torna a lavorare!', 'Se bussi ancora ti abbasso lo stipendio!'][Math.floor(Math.random() * 3)]);
-  } else if (it.id === 'board') bigText(`€${state.money} / €${state.quota}`);
+  } else if (it.id === 'board') {
+    const r = Object.values(state.players).sort((a, b) => b.money - a.money);
+    notify({ kind: 'good', icon: 'posta', title: 'Classifica', text: r.map((p, i) => `${i + 1}° ${p.name} €${p.money}`).join(' · ') });
+  }
   else if (it.id === 'espresso') {
     sfx.espresso();
     office.caffeinate();
@@ -730,39 +743,67 @@ function throwBall() {
   if (target) net.toHost({ t: 'throw', target: target.id });
 }
 
-// comandi touch: joystick e pulsanti
+// comandi touch: joystick "che segue il dito" (metà sinistra) e pulsanti
 {
+  const zone = $('joyZone');
   const joy = $('joy');
   const knob = joy.firstElementChild;
   let id = null;
+  let cx = 0, cy = 0;
+  const R = 56;
+  const place = (x, y) => {
+    const zr = zone.getBoundingClientRect();
+    joy.style.left = x - zr.left - joy.offsetWidth / 2 + 'px';
+    joy.style.top = y - zr.top - joy.offsetHeight / 2 + 'px';
+    joy.style.bottom = 'auto';
+  };
   const move = (e) => {
-    const r = joy.getBoundingClientRect();
-    const R = r.width / 2;
-    let dx = e.clientX - (r.left + R);
-    let dy = e.clientY - (r.top + R);
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
     const d = Math.hypot(dx, dy);
     if (d > R) (dx = (dx / d) * R), (dy = (dy / d) * R);
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    office.setJoystick(dx / R, dy / R);
+    const n = Math.hypot(dx, dy) / R;
+    // zona morta piccola per non far "tremare" il personaggio
+    office.setJoystick(n < 0.12 ? 0 : dx / R, n < 0.12 ? 0 : dy / R);
   };
-  joy.addEventListener('pointerdown', (e) => {
-    id = e.pointerId;
-    joy.setPointerCapture(id);
-    move(e);
-  });
-  joy.addEventListener('pointermove', (e) => e.pointerId === id && move(e));
-  const end = () => {
+  const end = (e) => {
+    if (e && e.pointerId !== id) return;
     id = null;
     knob.style.transform = '';
+    joy.classList.remove('on');
+    joy.style.left = joy.style.top = joy.style.bottom = '';
     office.setJoystick(0, 0);
   };
-  joy.addEventListener('pointerup', end);
-  joy.addEventListener('pointercancel', end);
-  $('actE').addEventListener('pointerdown', (e) => (e.preventDefault(), interact()));
-  $('actF').addEventListener('pointerdown', (e) => (e.preventDefault(), throwBall()));
-  $('actJ').addEventListener('pointerdown', (e) => (e.preventDefault(), office.jump()));
+  zone.addEventListener('pointerdown', (e) => {
+    if (id != null) return;
+    e.preventDefault();
+    id = e.pointerId;
+    zone.setPointerCapture(id);
+    cx = e.clientX;
+    cy = e.clientY;
+    place(cx, cy);
+    joy.classList.add('on');
+    move(e);
+  });
+  zone.addEventListener('pointermove', (e) => e.pointerId === id && move(e));
+  zone.addEventListener('pointerup', end);
+  zone.addEventListener('pointercancel', end);
+  zone.addEventListener('lostpointercapture', end);
+  addEventListener('blur', () => end());
+  const tap = (el, fn) =>
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      el.classList.add('down');
+      setTimeout(() => el.classList.remove('down'), 120);
+      fn();
+    });
+  tap($('actE'), interact);
+  tap($('actF'), throwBall);
+  tap($('actJ'), () => office.jump());
   // iPhone: niente menu "Copia" o selezione tenendo premuto
-  for (const el of [joy, $('actE'), $('actF'), $('actJ'), $('walk-hud')]) {
+  for (const el of [zone, $('actE'), $('actF'), $('actJ'), $('walk-hud')]) {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('touchstart', (e) => e.target.closest('input') || e.preventDefault(), { passive: false });
   }
@@ -781,17 +822,18 @@ function openBoss(stats, text) {
   show('screen-boss');
   office.setView('walk');
   if (!bossFace) bossFace = new Face($('bossFace'), BOSS_LOOK);
-  bossFace.setExpression(stats.passed ? 'sospettoso' : 'furioso');
-  $('bossVerdict').textContent = stats.passed ? `Quota fatta: €${stats.money}` : stats.warning ? `Richiamo! €${stats.money} / €${stats.quota}` : `Licenziati! €${stats.money} / €${stats.quota}`;
-  $('bossVerdict').className = 'verdict ' + (stats.passed ? 'pass' : 'fail');
+  const win = stats.players.find((p) => p.id === stats.winner);
+  bossFace.setExpression(win ? 'felice' : 'furioso');
+  $('bossVerdict').textContent = win ? (stats.tie ? `Pareggio in testa a €${win.money}!` : `🏆 Vince ${win.name} con €${win.money}`) : 'Nessuno ha incassato niente!';
+  $('bossVerdict').className = 'verdict ' + (win?.id === myId ? 'pass' : win ? '' : 'fail');
   $('bossStats').innerHTML =
-    '<tr><th>Operatore</th><th>Chiamate</th><th>Codici</th><th>Missioni</th><th>Multe</th><th>€</th></tr>' +
+    '<tr><th>#</th><th>Operatore</th><th>Chiamate</th><th>Codici</th><th>Missioni</th><th>Multe</th><th>€</th></tr>' +
     stats.players
-      .map((p) => `<tr><td><span class="dot-state" style="display:inline-block;vertical-align:-2px;background:${p.color}"></span> ${esc(p.name)}</td><td class="num">${p.calls}</td><td class="num">${p.codes}</td><td class="num">${p.missions}</td><td class="num">${p.fines ? '-€' + p.fines : '—'}</td><td class="num">${p.money}</td></tr>`)
+      .map((p, i) => `<tr><td class="num">${i === 0 && p.money > 0 ? '🏆' : i + 1}</td><td><span class="dot-state" style="display:inline-block;vertical-align:-2px;background:${p.color}"></span> ${esc(p.name)}</td><td class="num">${p.calls}</td><td class="num">${p.codes}</td><td class="num">${p.missions}</td><td class="num">${p.fines ? '-€' + p.fines : '—'}</td><td class="num">${p.money}</td></tr>`)
       .join('');
   show('btnNext', !!text && net.isHost);
   show('bossWait', !!text && !net.isHost);
-  $('btnNext').textContent = stats.passed ? `Giorno ${stats.day + 1}: quota più alta` : stats.warning ? `Riprova il giorno ${stats.day} (ultima possibilità)` : 'Ricomincia dal giorno 1';
+  $('btnNext').textContent = 'Rivincita!';
   if (!text) {
     $('bossText').textContent = 'Il Commendatore sta finendo la pizza… *mastica*';
     return;
@@ -806,6 +848,9 @@ function openBoss(stats, text) {
   sfx.bang();
   bossSay(text, { onLevel: (v) => bossFace.setMouth(v) });
 }
+const endGame = () => confirm('Finire la partita adesso e vedere chi ha vinto?') && net.toHost({ t: 'endGame' });
+$('btnEnd').onclick = endGame;
+$('mEnd').onclick = endGame;
 $('btnNext').onclick = () => {
   shutUp();
   net.toHost({ t: 'next' });

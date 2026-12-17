@@ -225,6 +225,7 @@ function speakNeural(text, voice, hooks) {
   const master = c.createGain();
   master.gain.value = (getSettings().volume ?? 0.9) * (voice.volume ?? 1);
   chain.output.connect(analyser).connect(master).connect(c.destination);
+  if (bleed) analyser.connect(callBus());
 
   return new Promise((resolve) => {
     let endAt = 0;
@@ -371,6 +372,17 @@ export function setLineNoise(on) {
  * Riproduce pezzi di audio PCM in coda, con l'effetto del personaggio e il livello per il labiale.
  * out.push(float32, sampleRate) · out.stop() · out.level() · out.onIdle = fn
  */
+// "Bus" delle chiamate: la voce del cliente finisce anche qui, così i colleghi vicini la sentono piano.
+let bus = null;
+let bleed = false;
+export function callBus() {
+  if (!bus) bus = audioCtx().createGain();
+  return bus;
+}
+export function setBleed(on) {
+  bleed = !!on;
+}
+
 export function createVoiceOutput(effect = 'telefono', volume = 1) {
   const c = audioCtx();
   const chain = effectChain(c, effect);
@@ -379,6 +391,7 @@ export function createVoiceOutput(effect = 'telefono', volume = 1) {
   const master = c.createGain();
   master.gain.value = (getSettings().volume ?? 0.9) * volume;
   chain.output.connect(analyser).connect(master).connect(c.destination);
+  if (bleed) analyser.connect(callBus());
   const buf = new Float32Array(analyser.fftSize);
   let endAt = 0;
   let sources = [];

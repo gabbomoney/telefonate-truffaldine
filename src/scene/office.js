@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ROOM, DESKS, SPOTS, STAIRS, dist } from '../layout.js';
 
 const INK = 0x1e1a2b;
@@ -129,95 +130,158 @@ function hashStr(s) {
   return h;
 }
 
+const rbox = (w, h, d, color, r = 0.08, opts = { line: 1.05 }) => mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)), color, opts);
+const PANTS = ['#2c2640', '#3b4a6b', '#4a3a2e', '#26323a', '#5b4b7a'];
+const SHOES = ['#1e1a2b', '#6b3b26', '#f4efe6', '#3a2a24'];
+
 function makeAvatar({ color, name, seed = 'x', boss = false }) {
   const h = hashStr(seed);
   const skin = boss ? '#e39a7a' : SKINS[h % SKINS.length];
   const hair = boss ? '#2a2430' : HAIRS[(h >> 3) % HAIRS.length];
   const shirt = boss ? '#3a3f4a' : color;
+  const pants = boss ? '#2a2e36' : PANTS[(h >> 6) % PANTS.length];
+  const shoe = SHOES[(h >> 9) % SHOES.length];
+  const W = boss ? 1.25 : 1; // il capo è più largo
   const g = new THREE.Group();
   const rig = new THREE.Group();
   g.add(rig);
-  const body = mesh(new THREE.CapsuleGeometry(boss ? 0.44 : 0.3, boss ? 0.42 : 0.42, 6, 14), shirt, { line: 1.07 });
-  body.position.y = 0.86;
-  if (boss) body.scale.set(1.1, 1, 1);
-  const legGeo = new THREE.CapsuleGeometry(0.11, 0.36, 4, 8);
-  const legL = mesh(legGeo, '#2c2640', { line: 1.1 });
-  const legR = mesh(legGeo, '#2c2640', { line: 1.1 });
-  const hipL = new THREE.Group();
-  const hipR = new THREE.Group();
-  hipL.position.set(-0.13, 0.52, 0);
-  hipR.position.set(0.13, 0.52, 0);
-  legL.position.y = -0.26;
-  legR.position.y = -0.26;
-  hipL.add(legL);
-  hipR.add(legR);
-  const armGeo = new THREE.CapsuleGeometry(0.085, 0.4, 4, 8);
-  const armL = mesh(armGeo, shirt, { line: 1.1 });
-  const armR = mesh(armGeo, shirt, { line: 1.1 });
-  const shL = new THREE.Group();
-  const shR = new THREE.Group();
-  const shW = boss ? 0.5 : 0.38;
-  shL.position.set(-shW, 1.12, 0);
-  shR.position.set(shW, 1.12, 0);
-  armL.position.y = -0.24;
-  armR.position.y = -0.24;
-  const handGeo = new THREE.SphereGeometry(0.085, 10, 8);
-  const handL = mesh(handGeo, skin);
-  const handR = mesh(handGeo, skin);
-  handL.position.y = -0.48;
-  handR.position.y = -0.48;
-  shL.add(armL, handL);
-  shR.add(armR, handR);
+  // bacino e busto (forme arrotondate, spalle larghe: non più "pupazzo di neve")
+  const hips = rbox(0.56 * W, 0.22, 0.34 * W, pants, 0.08);
+  hips.position.y = 0.6;
+  const body = rbox(0.62 * W, 0.6, 0.36 * W, shirt, 0.12);
+  body.position.y = 0.98;
+  // colletto bianco e badge del call center
+  const collar = rbox(0.34, 0.08, 0.3 * W, '#fff4e0', 0.03, {});
+  collar.position.y = 1.28;
+  rig.add(hips, body, collar);
+  if (!boss) {
+    const badge = rbox(0.12, 0.15, 0.03, '#fff4e0', 0.02, { line: 1.15 });
+    badge.position.set(0.15, 1.04, 0.19);
+    const strap = box(0.03, 0.26, 0.02, '#e8412c', {});
+    strap.position.set(0.1, 1.17, 0.185);
+    strap.rotation.z = 0.35;
+    rig.add(badge, strap);
+  }
+  // gambe con scarpe
+  const mkLeg = (x) => {
+    const hip = new THREE.Group();
+    hip.position.set(x * W, 0.56, 0);
+    const leg = rbox(0.21, 0.46, 0.23, pants, 0.08);
+    leg.position.y = -0.22;
+    const foot = rbox(0.23, 0.12, 0.34, shoe, 0.05);
+    foot.position.set(0, -0.48, 0.05);
+    hip.add(leg, foot);
+    return hip;
+  };
+  const hipL = mkLeg(-0.14);
+  const hipR = mkLeg(0.14);
+  // braccia: manica + avambraccio color pelle + mano
+  const mkArm = (x) => {
+    const sh = new THREE.Group();
+    sh.position.set(x * (0.4 * W), 1.2, 0);
+    const sleeve = rbox(0.18, 0.3, 0.2, shirt, 0.07);
+    sleeve.position.y = -0.12;
+    const fore = rbox(0.14, 0.24, 0.15, skin, 0.06);
+    fore.position.y = -0.36;
+    const hand = mesh(new THREE.SphereGeometry(0.085, 12, 10), skin, { line: 1.08 });
+    hand.position.y = -0.52;
+    sh.add(sleeve, fore, hand);
+    sh.userData.hand = hand;
+    return sh;
+  };
+  const shL = mkArm(-1);
+  const shR = mkArm(1);
+  // collo e testa arrotondata
+  const neck = mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.14, 10), skin);
+  neck.position.y = 1.34;
+  rig.add(neck);
+  const headY = 1.6;
   const head = new THREE.Group();
-  head.position.y = 1.5;
-  const skull = mesh(new THREE.SphereGeometry(boss ? 0.38 : 0.33, 20, 16), skin, { line: 1.06 });
-  const hairM = mesh(new THREE.SphereGeometry(boss ? 0.39 : 0.345, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), hair);
-  hairM.rotation.x = -0.25;
-  hairM.position.y = 0.03;
+  head.position.y = headY;
+  const HS = boss ? 0.56 : 0.5;
+  const skull = rbox(HS, HS, HS * 0.92, skin, 0.17);
+  // orecchie
+  for (const sx of [-1, 1]) {
+    const ear = mesh(new THREE.SphereGeometry(0.06, 8, 6), skin, { line: 1.1 });
+    ear.scale.set(0.6, 1, 1);
+    ear.position.set(sx * HS * 0.5, -0.02, 0);
+    head.add(ear);
+  }
   const faceMat = new THREE.MeshBasicMaterial({ map: FACES.open, transparent: true, depthWrite: false });
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), faceMat);
-  face.position.set(0, -0.02, (boss ? 0.38 : 0.33) - 0.01);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(HS * 0.86, HS * 0.86), faceMat);
+  face.position.set(0, -0.03, (HS * 0.92) / 2 + 0.006);
   face.renderOrder = 2;
-  head.add(skull, hairM, face);
+  head.add(skull, face);
+  // capigliatura (varia per giocatore)
+  const style = boss ? 0 : (h >> 12) % 5;
+  const cap = rbox(HS + 0.05, 0.16, HS * 0.92 + 0.05, hair, 0.07);
+  cap.position.y = HS / 2 - 0.02;
+  head.add(cap);
+  const back = rbox(HS + 0.05, style === 2 ? 0.62 : 0.32, 0.12, hair, 0.05);
+  back.position.set(0, style === 2 ? -0.12 : 0.06, -HS * 0.46);
+  head.add(back);
+  if (style === 1) {
+    const quiff = rbox(0.32, 0.14, 0.22, hair, 0.06);
+    quiff.position.set(0, HS / 2 + 0.08, 0.1);
+    quiff.rotation.x = -0.3;
+    head.add(quiff);
+  } else if (style === 2) {
+    for (const sx of [-1, 1]) {
+      const side = rbox(0.08, 0.4, HS * 0.7, hair, 0.04);
+      side.position.set(sx * (HS / 2 + 0.03), 0.02, -0.06);
+      head.add(side);
+    }
+  } else if (style === 3) {
+    const bun = mesh(new THREE.SphereGeometry(0.13, 12, 10), hair, { line: 1.08 });
+    bun.position.set(0, HS / 2 + 0.1, -0.12);
+    head.add(bun);
+  } else if (style === 4) {
+    for (let i = 0; i < 7; i++) {
+      const c = mesh(new THREE.SphereGeometry(0.1, 10, 8), hair, { line: 1.08 });
+      c.position.set(-0.2 + (i % 4) * 0.13, HS / 2 + 0.04 + (i > 3 ? 0.06 : 0), i > 3 ? -0.08 : 0.1);
+      head.add(c);
+    }
+  }
   if (!boss) {
     // cuffie da call center
-    const band = mesh(new THREE.TorusGeometry(0.35, 0.03, 6, 20, Math.PI), '#2a2430');
-    band.position.y = 0.04;
+    const band = mesh(new THREE.TorusGeometry(HS / 2 + 0.06, 0.025, 6, 20, Math.PI), '#2a2430');
+    band.position.y = 0.02;
     const cupGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.07, 14);
     const cupL = mesh(cupGeo, '#2a2430', { line: 1.12 });
     const cupR = mesh(cupGeo, '#2a2430', { line: 1.12 });
     cupL.rotation.z = cupR.rotation.z = Math.PI / 2;
-    cupL.position.set(-0.35, 0, 0);
-    cupR.position.set(0.35, 0, 0);
-    const boom = mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 6), '#2a2430');
+    cupL.position.set(-(HS / 2 + 0.04), 0, 0);
+    cupR.position.set(HS / 2 + 0.04, 0, 0);
+    const boom = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.3, 6), '#2a2430');
     boom.rotation.x = Math.PI / 2;
     boom.rotation.z = 0.5;
-    boom.position.set(-0.28, -0.12, 0.16);
+    boom.position.set(-0.24, -0.13, 0.17);
     const micTip = mesh(new THREE.SphereGeometry(0.035, 8, 6), color);
-    micTip.position.set(-0.2, -0.18, 0.3);
+    micTip.position.set(-0.17, -0.19, 0.31);
     head.add(band, cupL, cupR, boom, micTip);
   } else {
     // baffoni, cravatta rossa, pancia e trancio di pizza
-    const stache = mesh(new THREE.CapsuleGeometry(0.05, 0.28, 4, 8), '#2a2430');
+    const stache = mesh(new THREE.CapsuleGeometry(0.05, 0.3, 4, 8), '#2a2430');
     stache.rotation.z = Math.PI / 2;
-    stache.position.set(0, -0.1, 0.36);
+    stache.position.set(0, -0.1, HS * 0.46 + 0.03);
     head.add(stache);
-    const belly = mesh(new THREE.SphereGeometry(0.42, 16, 12), shirt, { line: 1.06 });
-    belly.position.set(0, 0.8, 0.12);
-    const tie = box(0.1, 0.45, 0.04, '#e8412c');
-    tie.position.set(0, 0.98, 0.42);
-    tie.rotation.x = -0.25;
+    const belly = mesh(new THREE.SphereGeometry(0.36, 16, 12), shirt, { line: 1.06 });
+    belly.scale.set(1.1, 0.9, 0.8);
+    belly.position.set(0, 0.9, 0.12);
+    const tie = box(0.1, 0.42, 0.04, '#e8412c');
+    tie.position.set(0, 1.04, 0.42);
+    tie.rotation.x = -0.3;
     rig.add(belly, tie);
     const slice = mesh(new THREE.ConeGeometry(0.2, 0.04, 3), '#f2b33d', { line: 1.1 });
     slice.rotation.x = Math.PI / 2;
-    slice.position.set(0, -0.52, 0.08);
+    slice.position.set(0, -0.58, 0.08);
     shR.add(slice);
   }
-  rig.add(body, hipL, hipR, shL, shR, head);
+  rig.add(hipL, hipR, shL, shR, head);
   const tag = label(name, boss ? '#ffd166' : color);
-  tag.position.y = boss ? 2.35 : 2.12;
+  tag.position.y = boss ? 2.4 : 2.2;
   g.add(tag);
-  g.userData = { rig, body, head, hipL, hipR, shL, shR, face, faceMat, tag, blinkT: Math.random() * 3, phase: Math.random() * 6 };
+  g.userData = { rig, body, head, headY, hipL, hipR, shL, shR, face, faceMat, tag, blinkT: Math.random() * 3, phase: Math.random() * 6 };
   return g;
 }
 
@@ -225,6 +289,8 @@ function poseAvatar(a, { seated, moving, typing, talking, t, dt }) {
   const u = a.userData;
   const sw = moving ? Math.sin(t * 11 + u.phase) : 0;
   u.rig.position.y = seated ? -0.34 : moving ? Math.abs(Math.sin(t * 11 + u.phase)) * 0.06 : 0;
+  u.rig.rotation.y = moving ? sw * 0.08 : 0;
+  u.rig.rotation.x = moving ? 0.06 : 0;
   u.hipL.rotation.x = seated ? -1.45 : sw * 0.7;
   u.hipR.rotation.x = seated ? -1.45 : -sw * 0.7;
   if (seated) {
@@ -240,7 +306,8 @@ function poseAvatar(a, { seated, moving, typing, talking, t, dt }) {
     u.shR.rotation.z = -0.08;
   }
   u.head.rotation.z = talking ? Math.sin(t * 6 + u.phase) * 0.08 : 0;
-  u.head.position.y = 1.5 + (talking ? Math.abs(Math.sin(t * 9)) * 0.02 : 0);
+  u.head.position.y = u.headY + (talking ? Math.abs(Math.sin(t * 9)) * 0.02 : 0);
+  u.head.rotation.x = moving ? Math.sin(t * 22 + u.phase) * 0.03 : 0;
   u.blinkT -= dt;
   let map = FACES.open;
   if (u.blinkT < 0) {
@@ -571,7 +638,7 @@ export function createOffice(container, opts = {}) {
   document.fonts?.ready.then(() => neon.redraw());
 
   // lavagna
-  const board = canvasTex(1024, 640, (g, st = { day: 1, quota: 1200, money: 0 }) => {
+  const board = canvasTex(1024, 640, (g, st = { rows: [] }) => {
     g.fillStyle = '#fbfaf5';
     g.fillRect(0, 0, 1024, 640);
     g.strokeStyle = '#9aa4b5';
@@ -579,26 +646,27 @@ export function createOffice(container, opts = {}) {
     g.strokeRect(0, 0, 1024, 640);
     g.fillStyle = '#e8412c';
     g.font = '700 92px Caveat, cursive';
-    g.fillText(`Giorno ${st.day}`, 50, 120);
-    g.fillStyle = '#2b3a67';
-    g.font = '700 84px Caveat, cursive';
-    g.fillText(`Quota: €${st.quota}`, 50, 240);
-    g.fillText(`Fatti: €${st.money}`, 50, 340);
-    const pct = Math.min(1, st.money / st.quota);
-    g.strokeStyle = '#1e1a2b';
-    g.lineWidth = 8;
-    g.strokeRect(50, 400, 900, 70);
-    g.fillStyle = pct >= 1 ? '#2f9e5b' : '#f2b33d';
-    g.fillRect(56, 406, 888 * pct, 58);
-    g.fillStyle = '#7a6f86';
-    g.font = '700 58px Caveat, cursive';
-    g.fillText(pct >= 1 ? 'Il capo sorride (forse)' : 'Il capo vi osserva…', 50, 560);
+    g.fillText('Classifica', 50, 110);
+    g.font = '700 74px Caveat, cursive';
+    (st.rows || []).slice(0, 5).forEach((r, i) => {
+      g.fillStyle = r.color || '#2b3a67';
+      g.fillRect(50, 150 + i * 92, 26, 60);
+      g.fillStyle = '#2b3a67';
+      g.fillText(`${i + 1}. ${r.name}`, 96, 205 + i * 92);
+      g.textAlign = 'right';
+      g.fillText(`€${r.money}`, 970, 205 + i * 92);
+      g.textAlign = 'left';
+    });
+    if (!st.rows?.length) {
+      g.fillStyle = '#7a6f86';
+      g.fillText('Chi incassa di più vince', 50, 260);
+    }
   });
   const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.25), new THREE.MeshLambertMaterial({ map: board.tex }));
   boardMesh.position.set(0, 2.4, -ROOM.d / 2 + 0.03);
   scene.add(boardMesh);
   document.fonts?.ready.then(() => board.redraw(lastBoard));
-  let lastBoard = { day: 1, quota: 1200, money: 0 };
+  let lastBoard = { key: "", rows: [] };
 
   // poster
   const poster = (lines, bg, fg, x, z, ry, w = 1.2, h = 1.6) => {
@@ -658,6 +726,16 @@ export function createOffice(container, opts = {}) {
   }
   fan.position.set(0, 3.7, 0.6);
   scene.add(fan);
+  // il ventilatore è appeso a una trave (prima galleggiava nel vuoto)
+  const rod = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 8), '#2c2640');
+  rod.position.set(0, 4.05, 0.6);
+  const beam = box(ROOM.w, 0.22, 0.32, '#5a4636', { line: 1.0 });
+  beam.position.set(0, 4.45, 0.6);
+  const lampShade = mesh(new THREE.CylinderGeometry(0.12, 0.22, 0.16, 14, 1, true), '#2c2640');
+  lampShade.position.set(0, 3.57, 0.6);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff1c2' }));
+  bulb.position.set(0, 3.5, 0.6);
+  scene.add(rod, beam, lampShade, bulb);
 
   // piccione
   const pigeon = new THREE.Group();
@@ -757,16 +835,23 @@ export function createOffice(container, opts = {}) {
   let t = 0;
   const camTarget = new THREE.Vector3(0, 0.4, 0);
   // trascinando lo schermo (mouse o dito) si gira la visuale
-  let dragX = null;
+  // un dito alla volta: il dito del joystick non deve girare la visuale
+  let dragX = null, dragId = null;
   renderer.domElement.style.touchAction = 'none';
-  renderer.domElement.addEventListener('pointerdown', (e) => view === 'walk' && (dragX = e.clientX));
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (view !== 'walk' || dragId != null) return;
+    dragId = e.pointerId;
+    dragX = e.clientX;
+  });
   addEventListener('pointermove', (e) => {
-    if (dragX == null) return;
-    camYaw -= (e.clientX - dragX) * 0.006;
+    if (e.pointerId !== dragId) return;
+    camYaw -= (e.clientX - dragX) * (e.pointerType === 'touch' ? 0.008 : 0.006);
     dragX = e.clientX;
     lastDrag = performance.now();
   });
-  addEventListener('pointerup', () => (dragX = null));
+  const dragEnd = (e) => e.pointerId === dragId && ((dragId = null), (dragX = null));
+  addEventListener('pointerup', dragEnd);
+  addEventListener('pointercancel', dragEnd);
   function frame() {
     requestAnimationFrame(frame);
     const now = performance.now();
@@ -803,7 +888,7 @@ export function createOffice(container, opts = {}) {
       const dx = (fx * -mz + -fz * mx) / len, dz = (fz * -mz + fx * mx) / len;
       [me.x, me.z] = collide(me.x + dx * speed * dt, me.z + dz * speed * dt);
       me.ry = Math.atan2(dx, dz);
-      if (performance.now() - lastDrag > 1500 && mz < -0.3 * len) camYaw = lerpAngle(camYaw, me.ry, 0.03);
+      if (performance.now() - lastDrag > 1500 && mz < -0.75 * len) camYaw = lerpAngle(camYaw, me.ry, 0.02);
     }
     if (me.caffeine > 0) me.caffeine -= dt;
 
@@ -971,13 +1056,17 @@ export function createOffice(container, opts = {}) {
       if (me.mode === 'walk' && !me.y) me.vy = 6.5;
     },
     getMe() {
+      const p = state?.players?.[myId];
+      if (me.mode === 'desk' && p && DESKS[p.desk]) return { x: DESKS[p.desk].seat.x, z: DESKS[p.desk].seat.z, y: 0, ry: Math.PI, anim: '', mode: 'desk' };
       return { x: me.x, z: me.z, y: Math.round((me.y || 0) * 100) / 100, ry: me.ry, anim: me.moving ? 'walk' : '', mode: me.mode };
     },
     update(s) {
       state = s;
       syncPlayers(s);
-      if (s.money !== lastBoard.money || s.day !== lastBoard.day || s.quota !== lastBoard.quota) {
-        lastBoard = { day: s.day, quota: s.quota, money: s.money };
+      const rows = Object.values(s.players || {}).sort((a, b) => b.money - a.money).map((p) => ({ name: p.name, money: p.money, color: p.color }));
+      const key = JSON.stringify(rows);
+      if (key !== lastBoard.key) {
+        lastBoard = { key, rows };
         board.redraw(lastBoard);
       }
     },
@@ -1000,13 +1089,13 @@ export function createOffice(container, opts = {}) {
       const p = state.players[myId];
       const ev = state.ev || {};
       const cand = [];
-      if (p) cand.push({ id: 'sit', ...DESKS[p.desk].seat, label: 'Torna alla tua scrivania', r: 1.3 });
-      if (ev.coffee) cand.push({ id: 'coffee', ...DESKS[ev.coffee.desk].seat, label: 'Asciuga la tastiera dal caffè', r: 1.6, urgent: true });
-      if (ev.printer) cand.push({ id: 'printer', ...SPOTS.printer, label: 'Prendi a calci la stampante', r: 1.6, urgent: true });
-      if (ev.blackout) cand.push({ id: 'fuse', ...SPOTS.fuse, label: 'Riattacca la corrente', r: 1.6, urgent: true });
-      cand.push({ id: 'door', ...SPOTS.door, label: 'Bussa al capo', r: 1.4 });
-      cand.push({ id: 'board', ...SPOTS.board, label: 'Leggi la lavagna', r: 1.6 });
-      cand.push({ id: 'espresso', ...SPOTS.coffee, label: 'Fatti un caffè (corri più veloce)', r: 1.4 });
+      if (p) cand.push({ id: 'sit', ...DESKS[p.desk].seat, label: 'Torna alla tua scrivania', short: 'SIEDITI', r: 1.3 });
+      if (ev.coffee) cand.push({ id: 'coffee', ...DESKS[ev.coffee.desk].seat, label: 'Asciuga la tastiera dal caffè', short: 'ASCIUGA', r: 1.6, urgent: true });
+      if (ev.printer) cand.push({ id: 'printer', ...SPOTS.printer, label: 'Prendi a calci la stampante', short: 'CALCIO', r: 1.6, urgent: true });
+      if (ev.blackout) cand.push({ id: 'fuse', ...SPOTS.fuse, label: 'Riattacca la corrente', short: 'CORRENTE', r: 1.6, urgent: true });
+      cand.push({ id: 'door', ...SPOTS.door, label: 'Bussa al capo', short: 'BUSSA', r: 1.4 });
+      cand.push({ id: 'board', ...SPOTS.board, label: 'Leggi la classifica', short: 'CLASSIFICA', r: 1.6 });
+      cand.push({ id: 'espresso', ...SPOTS.coffee, label: 'Fatti un caffè (corri più veloce)', short: 'CAFFÈ', r: 1.4 });
       let best = null;
       let bd = 99;
       for (const c of cand) {

@@ -2,6 +2,7 @@
 // Coda chiamate, chiamate in parallelo, codici, missioni nei file, eventi caotici, ispezioni del capo.
 import { makeCode, rewardFor, createCall, applyTurn, applyJudgement } from './callLogic.js';
 import { byId, pickCharacter } from './characters.js';
+import { pickCopione } from './copioni.js';
 import { DESKS, SPOTS, BOSS_PATH, STAIRS, dist } from './layout.js';
 
 export const COLORS = ['#ff6b5b', '#3fe0d0', '#ffd166', '#b28dff', '#7ef0b0', '#ff8fd1'];
@@ -35,8 +36,10 @@ export class HostGame {
       day: 1,
       quota: quotaFor(1),
       money: 0,
-      dayLength: 420,
-      timeLeft: 420,
+      dayLength: 600, // 0 = senza limite
+      timeLeft: 600,
+      elapsed: 0,
+      winner: null,
       players: {},
       queue: [], // {id, charId, t, num}
       calls: {}, // callId -> {by, charId, trust, mood, revealed}
@@ -75,7 +78,7 @@ export class HostGame {
 
   clockString() {
     const s = this.state;
-    const frac = 1 - s.timeLeft / s.dayLength;
+    const frac = s.dayLength ? 1 - s.timeLeft / s.dayLength : (s.elapsed % 600) / 600;
     const mins = 9 * 60 + Math.floor(frac * 9 * 60);
     return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
   }
@@ -122,9 +125,12 @@ export class HostGame {
   // ------------------------------------------------------------ giornata
   startDay(dayLength) {
     const s = this.state;
-    if (dayLength) s.dayLength = dayLength;
+    if (dayLength != null && !Number.isNaN(+dayLength)) s.dayLength = +dayLength;
     s.phase = 'day';
-    s.timeLeft = s.dayLength;
+    s.timeLeft = s.dayLength || 0;
+    s.elapsed = 0;
+    s.winner = null;
+    s.day = 1;
     s.money = 0;
     s.quota = quotaFor(s.day);
     s.queue = [];
@@ -138,36 +144,34 @@ export class HostGame {
     this.codes.clear();
     this.conns.clear();
     this.nextCall = 3;
-    this.nextEvent = s.day === 1 ? rnd(45, 70) : rnd(30, 50);
-    this.inspectedThisDay = false;
-    this.feed(`Giorno ${s.day}: quota €${s.quota}. Al lavoro!`);
-    this.net.broadcast({ t: 'dayStart', day: s.day, quota: s.quota });
+    this.nextEvent = rnd(45, 70);
+    this.feed(`Si apre l'ufficio! Chi incassa di più vince.`);
+    this.net.broadcast({ t: 'dayStart', day: 1, timed: !!s.dayLength });
     setTimeout(() => {
-      const intro = [
-        `Buongiorno, schiavi. Oggi la quota è €${s.quota}. Chi non la fa, pulisce il forno. Con la lingua. — S.`,
-        `Giorno ${s.day}. Quota €${s.quota}. Ricordate: il cliente ha sempre torto, ma deve crederci lui. — S.`,
-        `Ho alzato la quota a €${s.quota} perché mi annoiavo. Rispondete al telefono. — S.`,
-      ];
-      this.mail(`Giorno ${s.day}: si lavora`, s.day === 1 ? intro[0] : pick(intro.slice(1)));
+      this.mail('Gara del mese', `Buongiorno, schiavi. Oggi è GARA: chi porta più soldi diventa Impiegato del Mese e si prende la foto sopra il forno. Gli altri puliscono le teglie. — S.`);
     }, 1500);
   }
 
   async endDay() {
     const s = this.state;
+    if (s.phase !== 'day') return;
     s.phase = 'eval';
     for (const p of Object.values(s.players)) if (p.callId) this.net.sendTo(p.id, { t: 'forceHangup' }), (p.callId = null);
     s.calls = {};
     s.queue = [];
     s.boss.visible = false;
-    const passed = s.money >= s.quota;
-    s.strikes = passed ? 0 : (s.strikes || 0) + 1;
+    const players = Object.values(s.players)
+      .map(({ id, name, money, calls, codes, fails, missions, fines, color }) => ({ id, name, money, calls, codes, fails, missions, fines, color }))
+      .sort((a, b) => b.money - a.money);
+    s.winner = players[0]?.money > 0 ? players[0].id : null;
     const stats = {
-      warning: !passed && s.strikes < 2, // primo fallimento: solo un richiamo
-      day: s.day,
-      quota: s.quota,
+      gara: true,
+      minutes: Math.round(s.elapsed / 60),
       money: s.money,
-      passed,
-      players: Object.values(s.players).map(({ name, money, calls, codes, fails, missions, fines, color }) => ({ name, money, calls, codes, fails, missions, fines, color })),
+      passed: true,
+      winner: s.winner,
+      tie: players.length > 1 && players[0].money === players[1].money,
+      players,
     };
     this.net.broadcast({ t: 'evalStart', stats });
     const text = await this.bossSpeech(stats);
@@ -175,11 +179,7 @@ export class HostGame {
   }
 
   nextDay() {
-    const s = this.state;
-    if (s.phase !== 'eval') return;
-    if (s.money >= s.quota) s.day += 1;
-    else if ((s.strikes || 0) >= 2) (s.day = 1), (s.strikes = 0); // licenziati: si riparte da capo
-    // altrimenti (richiamo) si ripete lo stesso giorno
+    if (this.state.phase !== 'eval') return;
     this.startDay();
   }
 
@@ -187,10 +187,13 @@ export class HostGame {
   tick(dt) {
     const s = this.state;
     if (s.phase === 'day') {
-      s.timeLeft = Math.max(0, s.timeLeft - dt);
+      s.elapsed += dt;
+      // la difficoltà cresce col passare del tempo (un "giorno" ogni 4 minuti, massimo 4)
+      s.day = Math.min(4, 1 + Math.floor(s.elapsed / 240));
+      if (s.dayLength) s.timeLeft = Math.max(0, s.dayLength - s.elapsed);
       this.tickCalls(dt);
       this.tickEvents(dt);
-      if (s.timeLeft <= 0) this.endDay();
+      if (s.dayLength && s.timeLeft <= 0) this.endDay();
     }
     this._acc += dt;
     if (this._acc >= 0.1) {
@@ -210,7 +213,7 @@ export class HostGame {
     const nPlayers = Math.max(1, Object.keys(s.players).length);
     const maxQueue = Math.min(4, nPlayers + 1);
     this.nextCall -= dt;
-    if (this.nextCall <= 0 && s.timeLeft > 20) {
+    if (this.nextCall <= 0 && (!s.dayLength || s.timeLeft > 20)) {
       if (s.queue.length < maxQueue) {
         const char = pickCharacter(s.day);
         s.queue.push({ id: this.uid(), charId: char.id, t: 0, num: char.id === 'piccione' ? 'Sconosciuto (piazza)' : phoneNum() });
@@ -226,7 +229,7 @@ export class HostGame {
     const s = this.state;
     const ev = s.ev;
     this.nextEvent -= dt;
-    if (this.nextEvent <= 0 && s.timeLeft > 30) {
+    if (this.nextEvent <= 0 && (!s.dayLength || s.timeLeft > 30)) {
       this.startRandomEvent();
       this.nextEvent = rnd(35, 60) / (1 + (s.day - 1) * 0.2);
     }
@@ -264,6 +267,7 @@ export class HostGame {
           if (p.mode === 'walk' && !ins.fined.includes(p.id) && dist(p, s.boss) < 3.2 && !this.isFixing(p)) {
             ins.fined.push(p.id);
             p.fines += 80;
+            p.money = Math.max(0, p.money - 80);
             s.money = Math.max(0, s.money - 80);
             this.feed(`${p.name} beccato in piedi dal capo: multa di €80!`, 'bad');
             this.net.broadcast({ t: 'fine', id: p.id, name: p.name, amount: 80, line: pick(BOSS_LINES.caught) });
@@ -437,13 +441,14 @@ export class HostGame {
         const callId = q.id;
         this.codes.set(code, { reward: 0, revealed: false, used: false, by: from, charId: char.id, callId });
         s.calls[callId] = { by: from, charId: char.id, trust: char.fiducia_iniziale ?? 30, mood: 'neutro', revealed: false };
-        const obj = createCall(char, code);
+        const copione = pickCopione();
+        const obj = createCall(char, code, copione);
         obj.history.push({ role: 'caller', text: char.frasi_tipiche?.[0] ?? 'Pronto?' });
         this.callObjs.set(callId, obj);
         p.callId = callId;
         p.calls++;
         this.feed(`${p.name} risponde: è ${char.nome}!`);
-        this.net.sendTo(from, { t: 'callStart', callId, charId: char.id, code, num: q.num, mode: s.ai.mode, liveModel: s.ai.liveModel });
+        this.net.sendTo(from, { t: 'callStart', callId, charId: char.id, code, num: q.num, mode: s.ai.mode, liveModel: s.ai.liveModel, copione });
         break;
       }
       case 'say': {
@@ -556,6 +561,7 @@ export class HostGame {
         // il capo è in giro e ti vede: multa
         if (s.boss.visible && dist(p, s.boss) < 9) {
           p.fines += 60;
+          p.money = Math.max(0, p.money - 60);
           s.money = Math.max(0, s.money - 60);
           this.feed(`Il capo ha visto ${p.name} tirare palline di carta: multa di €60!`, 'bad');
           this.net.broadcast({ t: 'fine', id: p.id, name: p.name, amount: 60, line: pick(['Palline di carta in orario di lavoro?! MULTA!', 'Qui si lavora, non si gioca a pallavolo! Sessanta euro!', 'Ti ho visto! La carta costa! Multa!']) });
@@ -570,6 +576,9 @@ export class HostGame {
         break;
       case 'next':
         if (from === this.net.myId) this.nextDay();
+        break;
+      case 'endGame':
+        if (from === this.net.myId && s.phase === 'day') this.endDay();
         break;
       case 'debugEvent':
         if (from === this.net.myId && s.phase === 'day') this.startRandomEvent(msg.type);

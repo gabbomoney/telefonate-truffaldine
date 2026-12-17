@@ -3,10 +3,11 @@
 //  - "live": voce in tempo reale con Gemini Live (parli, il personaggio risponde a voce);
 //  - "text": scrivi o detti, l'host fa rispondere il personaggio, la voce è sintetizzata qui.
 import { buildLivePrompt, liveCue } from '../../callLogic.js';
+import { resolveCopione } from '../../copioni.js';
 import { byId } from '../../characters.js';
 import { Face, moodToExpression } from '../../art/face.js';
 import { GLYPH } from '../../art/icons.js';
-import { speak, shutUp, setLineNoise, neuralInfo } from '../../voice/tts.js';
+import { speak, shutUp, setLineNoise, neuralInfo, setBleed } from '../../voice/tts.js';
 import { PushToTalk } from '../../voice/stt.js';
 import { LiveCall, friendlyError, performText } from '../../voice/live.js';
 import { getSettings } from '../../llm.js';
@@ -106,10 +107,11 @@ export class Centralino {
   }
 
   // ------------------------------------------------------------ inizio chiamata
-  start({ callId, charId, code, num, mode, liveModel }) {
+  start({ callId, charId, code, num, mode, liveModel, copione }) {
     const char = byId(charId);
     if (!char) return;
-    this.call = { id: callId, char, code, trust: char.fiducia_iniziale ?? 30, mood: 'neutro', status: 'active', mode: mode === 'live' ? 'live' : 'text', liveModel };
+    const cp = resolveCopione(copione);
+    this.call = { id: callId, char, code, cp, trust: char.fiducia_iniziale ?? 30, mood: 'neutro', status: 'active', mode: mode === 'live' ? 'live' : 'text', liveModel };
     const soglia = char.soglia_codice ?? 75;
     this.body.innerHTML = `
       <div class="phone">
@@ -123,6 +125,7 @@ export class Centralino {
           <div class="live">${this.call.mode === 'live' ? 'VOCE LIVE' : 'IN LINEA'}</div>
           <div class="thinking hidden"><i>.</i><i>.</i><i>.</i></div>
         </div>
+        ${cp ? `<details class="copione" open><summary>📋 COPIONE · ${esc(cp.titolo)}</summary><p><b>${esc(cp.ruolo)}</b> ${esc(cp.obiettivo)}</p><p class="soffiata">🤫 Soffiata (convince tantissimo): ${esc(cp.soffiata.testo)}.</p><p class="hint">Presentati, racconta la storia, usa il punto debole, poi chiedi il <b>${esc(cp.codice)}</b>.</p></details>` : ''}
         <canvas class="wave" width="600" height="68"></canvas>
         <div class="log"></div>
         <div class="noise status hidden" style="margin:6px 12px 0">La stampante urla: il chiamante si fida la metà!</div>
@@ -160,6 +163,7 @@ export class Centralino {
     mic.addEventListener('contextmenu', (e) => e.preventDefault());
 
     sfx.pickup();
+    setBleed(true); // i colleghi vicini sentono piano la telefonata
     if (this.call.mode !== 'live') setLineNoise(true); // in voce live niente fruscio: la voce deve essere pulita
     if (this.call.mode === 'live') this.startLive();
     else this.startText();
@@ -181,7 +185,7 @@ export class Centralino {
       this.live = new LiveCall({
         token,
         model: c.liveModel,
-        system: buildLivePrompt(c.char),
+        system: buildLivePrompt(c.char, c.cp),
         voiceName: c.char.voce?.gemini?.nome,
         effect: c.char.voce?.effetto || 'telefono',
         hooks: {
@@ -479,6 +483,7 @@ export class Centralino {
     if (!this.call) return;
     shutUp();
     setLineNoise(false);
+    setBleed(false);
     this.live?.close();
     this.live = null;
     if (this.pttOn) this.ptt.stop().catch(() => {});

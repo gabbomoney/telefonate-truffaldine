@@ -73,7 +73,14 @@ export async function mockBossSpeech(stats, rand = Math.random) {
   const best = [...stats.players].sort((a, b) => b.money - a.money)[0];
   const worst = [...stats.players].sort((a, b) => a.money - b.money)[0];
   let s = p(BOSS_APERTURE) + ' ';
-  if (stats.passed) {
+  if (stats.gara) {
+    if (best && best.money > 0) s += `${best.name.toUpperCase()}! Con ${best.money} euro sei l'IMPIEGATO DEL MESE! La tua foto va sopra il forno, accanto a quella di mia madre! `;
+    else s += `Nessuno ha incassato un euro! NEMMENO UNO! Vi pago in croste! `;
+    if (worst && worst !== best) s += `${worst.name}, ultimo con ${worst.money} euro: tu da domani pieghi i cartoni delle pizze. `;
+    const fined = stats.players.find((x) => x.fines > 0);
+    if (fined) s += `E ${fined.name}, le multe te le scalo dallo stipendio con gli interessi! `;
+    s += 'Ora fuori dal mio ufficio, che si fredda la margherita!';
+  } else if (stats.passed) {
     s += `Avete fatto ${stats.money} euro su ${stats.quota}! Per una volta non mi fate venire l'ulcera! `;
     if (best) s += `${best.name}, sei la mozzarella di bufala di questo ufficio: FILANTE e preziosa! `;
     if (worst && worst !== best) s += `${worst.name}, tu invece sei una pizza all'ananas: ti tollero ma non ti capisco. `;
