@@ -548,6 +548,13 @@ export class HostGame {
         if (!p || !target || p.mode !== 'walk' || dist(p, target) > 7) return;
         this.feed(`${p.name} ha centrato ${target.name} con una pallina di carta.`);
         this.net.broadcast({ t: 'paperball', from: from, to: target.id, name: p.name });
+        // il capo è in giro e ti vede: multa
+        if (s.boss.visible && dist(p, s.boss) < 9) {
+          p.fines += 60;
+          s.money = Math.max(0, s.money - 60);
+          this.feed(`Il capo ha visto ${p.name} tirare palline di carta: multa di €60!`, 'bad');
+          this.net.broadcast({ t: 'fine', id: p.id, name: p.name, amount: 60, line: pick(['Palline di carta in orario di lavoro?! MULTA!', 'Qui si lavora, non si gioca a pallavolo! Sessanta euro!', 'Ti ho visto! La carta costa! Multa!']) });
+        }
         break;
       }
       case 'chat':
