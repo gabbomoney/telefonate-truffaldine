@@ -691,7 +691,7 @@ export function createOffice(container, opts = {}) {
   // ------------------------------------------------ giocatori
   const avatars = new Map();
   let myId = null;
-  const me = { x: 0, z: 3, ry: Math.PI, moving: false, mode: 'desk' };
+  const me = { x: 0, z: 3, y: 0, vy: 0, ry: Math.PI, moving: false, mode: 'desk' };
   const keys = new Set();
   let inputEnabled = true;
   const joy = { x: 0, z: 0 };
