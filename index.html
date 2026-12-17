@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1e1a2b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="description" content="Gioco cooperativo comico nel browser: un call center sgangherato sopra una pizzeria. Tutto finto, tutto satira." />
+    <title>Telefonate Truffaldine</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect x='2' y='2' width='44' height='44' rx='11' fill='%23e8412c' stroke='%231e1a2b' stroke-width='4'/%3E%3Cpath d='M14 15c2-3 6-3 8 0l1 4c0 2-2 3-3 4 2 4 4 6 8 8 1-1 2-3 4-3l4 1c3 2 3 6 0 8-3 3-9 2-15-4s-9-13-7-18z' fill='%23fff4e0' stroke='%231e1a2b' stroke-width='3'/%3E%3C/svg%3E" />
+    <script src="./coi-serviceworker.js"></script>
+  </head>
+  <body>
+    <div id="wallpaper" class="hidden"></div>
+    <div id="world"></div>
+
+    <!-- MENU -->
+    <section id="screen-menu" class="screen dim">
+      <div class="menu">
+        <div class="logo">
+          <span class="l1">Telefonate</span>
+          <span class="l2">Truffaldine</span>
+          <span class="tag">Call center sgangherato · sopra una pizzeria</span>
+          <p class="disclaimer">Satira. Vittime, codici, app e dati sono finti e inventati. Nessuno si fa male, tranne il vostro capo.</p>
+        </div>
+        <div class="menu-card sticker">
+          <h3>Timbra il cartellino</h3>
+          <label class="field">Il tuo nome <input id="nameInput" maxlength="16" placeholder="es. Gino" autocomplete="off" /></label>
+          <button id="btnHost" class="btn big red" style="width: 100%; margin-top: 6px">Apri un ufficio nuovo</button>
+          <div class="divider">oppure entra da un amico</div>
+          <div class="join-row">
+            <label class="field" style="margin: 0">Codice stanza <input id="roomInput" class="code-input" maxlength="4" placeholder="ABCD" autocomplete="off" /></label>
+            <button id="btnJoin" class="btn big green">Entra</button>
+          </div>
+          <p id="menuStatus" class="status"></p>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px">
+            <button id="btnSettings" class="btn small paper">Impostazioni AI e voce</button>
+            <span class="hint">Meglio con Chrome</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOBBY -->
+    <section id="screen-lobby" class="screen dim hidden">
+      <div class="lobby sticker">
+        <div>
+          <h2>Ufficio aperto</h2>
+          <div class="room-code" id="lobbyCode">----</div>
+          <p class="hint" id="lobbyNote"></p>
+          <ul class="players" id="lobbyPlayers"></ul>
+          <div id="hostControls" style="margin-top: 14px">
+            <label class="field">Durata della giornata
+              <select id="dayLength">
+                <option value="150">2 minuti e mezzo (prova)</option>
+                <option value="300">5 minuti</option>
+                <option value="420" selected>7 minuti</option>
+                <option value="600">10 minuti</option>
+              </select>
+            </label>
+            <button id="btnStart" class="btn big red" style="width: 100%">Inizia la giornata</button>
+          </div>
+          <p id="waitHost" class="hint hidden">In attesa che chi ha aperto l'ufficio inizi la giornata…</p>
+        </div>
+        <div>
+          <h2 style="font-size: 20px">Prima di cominciare</h2>
+          <div class="check"><span class="dot-state" id="chkVoiceDot"></span><div style="flex: 1"><b>Voci neurali</b><span class="hint" id="chkVoiceTxt">…</span><div class="meter" style="margin-top: 6px"><i id="chkVoiceBar"></i></div></div></div>
+          <div class="check"><span class="dot-state" id="chkMicDot"></span><div style="flex: 1"><b>Microfono</b><span class="hint" id="chkMicTxt">Non ancora provato</span><div class="meter" style="margin-top: 6px"><i id="chkMicBar"></i></div></div><button class="btn small" id="btnMicTest">Prova</button></div>
+          <div class="check"><span class="dot-state" id="chkAiDot"></span><div style="flex: 1"><b>Cervello dei chiamanti</b><span class="hint" id="chkAiTxt">…</span></div><button class="btn small paper" id="btnSettingsLobby">Cambia</button></div>
+          <p class="hint">Comandi: <kbd>Spazio</kbd> tieni premuto per parlare · <kbd>E</kbd> interagisci · <kbd>WASD</kbd> cammina · <kbd>F</kbd> pallina di carta</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- DESKTOP SbraitOS -->
+    <section id="desktop" class="hidden">
+      <div class="icons" id="desktopIcons"></div>
+      <div class="postit hidden" id="postit"><h4>Codici!</h4><ul id="postitList"></ul></div>
+      <div id="windows"></div>
+      <div id="mobileTop"><span class="pill" id="mTeam">€0/€1200</span><span class="pill red" id="mTime">7:00</span></div>
+      <div id="notifs"></div>
+      <div id="taskbar">
+        <button class="start" id="btnStart2" title="Alzati dalla scrivania"><span id="startGlyph"></span>Alzati</button>
+        <div class="tasks" id="tasks"></div>
+        <div class="tray">
+          <div class="stat"><span class="p" id="trayPersonal">PERSONALE €0</span><span class="t" id="trayTeam">SQUADRA €0 / QUOTA €1000</span><div class="quota-mini"><i id="trayQuota"></i></div></div>
+          <div class="stat"><span class="r" id="trayReview">RIUNIONE COL CAPO 7:00</span></div>
+          <div class="clock" id="trayClock">09:00<small>Giorno 1</small></div>
+        </div>
+      </div>
+      <div class="overlay-event blackout hidden" id="ovBlackout"><div>NESSUN SEGNALE<small>Blackout! Qualcuno si alzi e vada al quadro elettrico (in fondo a sinistra)</small></div></div>
+      <div class="overlay-event coffee hidden" id="ovCoffee"><div class="lbl">Caffè sulla tastiera! Qualcuno deve asciugarla (alzati, vai alla tua scrivania, premi E)</div></div>
+    </section>
+
+    <!-- IN PIEDI -->
+    <section id="walk-hud" class="hidden">
+      <div class="top"><span class="pill" id="walkQuota">€0 / €1000</span><span class="pill" id="walkTime">7:00</span></div>
+      <div class="prompt hidden" id="walkPrompt"></div>
+      <div class="progress hidden" id="walkProgress"><i></i></div>
+      <div class="touch">
+        <div class="joy" id="joy"><i></i></div>
+        <div class="actbtns"><button class="act f" id="actF" aria-label="Lancia pallina di carta">F</button><button class="act e" id="actE" aria-label="Interagisci">E</button></div>
+      </div>
+      <div class="help"><span><kbd>WASD</kbd> cammina</span><span><kbd>Shift</kbd> corri</span><span><kbd>E</kbd> interagisci</span><span><kbd>F</kbd> pallina di carta</span></div>
+    </section>
+
+    <!-- CAPO -->
+    <section id="screen-boss" class="screen dim hidden">
+      <div class="boss sticker">
+        <div class="left"><div class="name">Comm.<br />Sbraitoni</div><div class="face" id="bossFace"></div></div>
+        <div class="right">
+          <div class="verdict" id="bossVerdict">…</div>
+          <div class="speech" id="bossText">Il Commendatore sta finendo la pizza…</div>
+          <table id="bossStats"></table>
+          <button id="btnNext" class="btn big red hidden">Avanti</button>
+          <p id="bossWait" class="hint hidden">Chi ha aperto l'ufficio decide quando ripartire…</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="bigtext"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

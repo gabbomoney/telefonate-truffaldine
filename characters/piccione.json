@@ -1,0 +1,89 @@
+{
+  "id": "piccione",
+  "nome": "Il Piccione",
+  "difficolta": "difficile",
+  "peso": 0.25,
+  "fiducia_iniziale": 30,
+  "soglia_codice": 70,
+  "ricompensa": 1500,
+  "descrizione_fisica": "Un piccione di città, piume grigie con riflessi verdi e viola, occhi arancioni, sguardo giudicante. Nessuno sa come abbia un telefono.",
+  "colore": "#9aa4b5",
+  "aspetto": {
+    "tipo": "piccione"
+  },
+  "voce": {
+    "mix": {
+      "im_nicola": 0.5,
+      "pm_santa": 0.5
+    },
+    "tono": 1.4,
+    "velocita": 1.0,
+    "sesso": "m",
+    "effetto": "telefono",
+    "gemini": {
+      "nome": "Zubenelgenubi",
+      "stile": "un piccione: tuba ('tuba', 'grru') con voce gorgogliante e buffa, pause da uccello"
+    }
+  },
+  "prompt": "Sei un piccione. Rispondi quasi solo 'Tuba.', 'Tuba tuba.', 'Grru.' e ogni tanto UNA sola parola italiana (come 'briciole', 'pane', 'statua', 'no'). Ti piace chi parla di briciole, pane, piazze, statue e chi fa 'tuba'. Ti spaventi con chi batte le mani o nomina gatti e falchi.",
+  "punto_debole": "Briciole, pane e rispondere 'tuba'.",
+  "alza_fiducia": [
+    {
+      "parole": [
+        "tuba",
+        "briciole",
+        "pane",
+        "piazza",
+        "statua",
+        "grru"
+      ],
+      "delta": 14,
+      "motivo": "parla piccionese"
+    }
+  ],
+  "abbassa_fiducia": [
+    {
+      "parole": [
+        "gatto",
+        "falco",
+        "shoo",
+        "sciò"
+      ],
+      "delta": -18,
+      "motivo": "lo spaventa"
+    }
+  ],
+  "frasi_tipiche": [
+    "Tuba.",
+    "Tuba tuba. Briciole?",
+    "Grru.",
+    "...statua."
+  ],
+  "frase_codice": "Tuba! Tuba tuba. Numeri.",
+  "frasi_riaggancia": [
+    "TUBA! *vola via*",
+    "Grru. *frullo d'ali*"
+  ],
+  "dossier": {
+    "file": [
+      {
+        "percorso": "Nido/tesoro.txt",
+        "contenuto": "Briciole raccolte oggi: 4821\nBriciole perse per colpa di un bambino col gelato: 3"
+      },
+      {
+        "percorso": "Nido/nemici.txt",
+        "contenuto": "1. il gatto del quarto piano\n2. la statua che non risponde mai"
+      }
+    ],
+    "missioni": [
+      {
+        "domanda": "Quante briciole ha raccolto oggi il piccione?",
+        "risposte": [
+          "4821",
+          "4.821"
+        ],
+        "premio": 500
+      }
+    ]
+  }
+}

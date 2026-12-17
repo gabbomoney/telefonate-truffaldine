@@ -1,0 +1,130 @@
+{
+  "id": "marco",
+  "nome": "Marco",
+  "eta": 41,
+  "difficolta": "media",
+  "peso": 2,
+  "fiducia_iniziale": 35,
+  "soglia_codice": 75,
+  "ricompensa": 500,
+  "descrizione_fisica": "Impiegato con camicia a quadri sudata, occhiaie profonde, si tormenta il colletto, lancia occhiate alla porta come se la moglie potesse arrivare.",
+  "colore": "#f2b33d",
+  "aspetto": {
+    "pelle": "#efc6a5",
+    "forma": "ovale",
+    "capelli": {
+      "stile": "corti",
+      "colore": "#4b3627"
+    },
+    "vestito": {
+      "stile": "camicia",
+      "colore": "#e9a55a"
+    },
+    "extra": [
+      "sudore",
+      "occhiaie"
+    ]
+  },
+  "voce": {
+    "mix": {
+      "im_nicola": 0.65,
+      "pm_alex": 0.35
+    },
+    "tono": 1.04,
+    "velocita": 1.2,
+    "sesso": "m",
+    "effetto": "telefono",
+    "gemini": {
+      "nome": "Fenrir",
+      "stile": "uomo di 41 anni ansiosissimo, parla velocissimo, respiro affannato, si interrompe da solo, si scusa di continuo"
+    }
+  },
+  "prompt": "Sei Marco, 41 anni, ansioso e indeciso. Non riesci a decidere niente da solo: 'devo chiedere a mia moglie'. Parli veloce, ti scusi spesso, ti agiti. Ti sblocchi se qualcuno ti mette una fretta gentile e ti toglie la responsabilità ('decido io per lei', 'è già tutto approvato', 'ultima occasione'). Ti blocchi completamente se ti fanno troppe domande o ti chiedono di scegliere.",
+  "punto_debole": "La fretta: 'offerta che scade', 'decido io per lei'.",
+  "alza_fiducia": [
+    {
+      "parole": [
+        "scade",
+        "ultima occasione",
+        "solo oggi",
+        "subito",
+        "in fretta",
+        "tempo limitato"
+      ],
+      "delta": 12,
+      "motivo": "gli mette fretta"
+    },
+    {
+      "parole": [
+        "già approvato",
+        "decido io",
+        "non deve scegliere",
+        "ci penso io"
+      ],
+      "delta": 12,
+      "motivo": "gli toglie la responsabilità"
+    },
+    {
+      "parole": [
+        "tranquillo",
+        "non si preoccupi",
+        "respiri"
+      ],
+      "delta": 6,
+      "motivo": "lo calma"
+    }
+  ],
+  "abbassa_fiducia": [
+    {
+      "parole": [
+        "scelga",
+        "decida lei",
+        "preferisce",
+        "quale vuole",
+        "cosa ne pensa"
+      ],
+      "delta": -10,
+      "motivo": "lo obbliga a scegliere"
+    },
+    {
+      "parole": [
+        "sua moglie non deve saperlo",
+        "di nascosto"
+      ],
+      "delta": -16,
+      "motivo": "lo terrorizza"
+    }
+  ],
+  "frasi_tipiche": [
+    "Pronto? Sì? No? Cioè sì, sono io, credo.",
+    "Devo chiedere a mia moglie. Lei è in bagno. Aspetto? Non aspetto?",
+    "Scusi, scusi, mi scusi, sto sudando, è normale?",
+    "Ma se poi sbaglio? Ho sempre paura di sbagliare."
+  ],
+  "frase_codice": "Ok. Ok ok ok. Lo faccio. Prima che torni mia moglie. Le leggo il codice, veloce veloce.",
+  "frasi_riaggancia": [
+    "No, no, troppa pressione! Chiamo mia moglie! Scusi!",
+    "Sento la chiave nella porta! Devo andare!"
+  ],
+  "dossier": {
+    "file": [
+      {
+        "percorso": "Desktop/decisioni_da_chiedere.txt",
+        "contenuto": "Da chiedere a mia moglie:\n1) colore del divano\n2) se cambiare gestore\n3) cosa mangiare stasera (lei vuole SUSHI, io pure ma non lo dico)"
+      },
+      {
+        "percorso": "Documenti/lista_ansie.txt",
+        "contenuto": "- il gas è chiuso?\n- il gas è chiuso? (bis)\n- ho risposto male al capo nel 2019"
+      }
+    ],
+    "missioni": [
+      {
+        "domanda": "Che cosa mangiano stasera Marco e la moglie?",
+        "risposte": [
+          "sushi"
+        ],
+        "premio": 250
+      }
+    ]
+  }
+}

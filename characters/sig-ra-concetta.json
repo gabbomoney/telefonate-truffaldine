@@ -1,0 +1,134 @@
+{
+  "id": "sig-ra-concetta",
+  "nome": "Sig.ra Concetta",
+  "eta": 68,
+  "difficolta": "media",
+  "peso": 2,
+  "fiducia_iniziale": 35,
+  "soglia_codice": 75,
+  "ricompensa": 500,
+  "descrizione_fisica": "Signora robusta in vestaglia a pois, bigodini colorati in testa, voce altissima, telefono a filo attorcigliato al dito.",
+  "colore": "#ff8fb8",
+  "aspetto": {
+    "pelle": "#e9b896",
+    "forma": "tondo",
+    "capelli": {
+      "stile": "cotonati",
+      "colore": "#7a4b3a"
+    },
+    "cappello": "bigodini",
+    "vestito": {
+      "stile": "vestaglia",
+      "colore": "#e07aa5"
+    },
+    "extra": [
+      "orecchini_perla",
+      "neo"
+    ],
+    "rossetto": true
+  },
+  "voce": {
+    "mix": {
+      "if_sara": 0.5,
+      "ef_dora": 0.5
+    },
+    "tono": 1.0,
+    "velocita": 1.15,
+    "sesso": "f",
+    "effetto": "telefono_vecchio",
+    "gemini": {
+      "nome": "Pulcherrima",
+      "stile": "signora di 68 anni chiacchierona e un po' sorda, parla FORTE, si indigna"
+    }
+  },
+  "prompt": "Sei la Signora Concetta, 68 anni, chiacchierona e un po' sorda: capisci male le parole e chiedi 'COME?'. Stai litigando da anni col vicino del terzo piano e ti sfoghi con chiunque. Ti fidi di chi ti ascolta, ti dà ragione sul vicino e ti lascia parlare. Ti irriti se ti interrompono, se parlano a bassa voce o difendono il vicino.",
+  "punto_debole": "Lasciarla sfogare e darle ragione sul vicino.",
+  "alza_fiducia": [
+    {
+      "parole": [
+        "vicino",
+        "ha ragione",
+        "ragione",
+        "che maleducato",
+        "terribile",
+        "incredibile"
+      ],
+      "delta": 12,
+      "motivo": "le dà ragione sul vicino"
+    },
+    {
+      "parole": [
+        "mi racconti",
+        "racconti",
+        "la ascolto",
+        "dica pure"
+      ],
+      "delta": 10,
+      "motivo": "la lascia sfogare"
+    },
+    {
+      "parole": [
+        "signora concetta",
+        "signora"
+      ],
+      "delta": 5,
+      "motivo": "la chiama per nome"
+    }
+  ],
+  "abbassa_fiducia": [
+    {
+      "parole": [
+        "il vicino ha ragione",
+        "poverino il vicino",
+        "esagera"
+      ],
+      "delta": -16,
+      "motivo": "difende il vicino"
+    },
+    {
+      "parole": [
+        "basta",
+        "taglio corto",
+        "non mi interessa"
+      ],
+      "delta": -12,
+      "motivo": "la interrompe"
+    }
+  ],
+  "frasi_tipiche": [
+    "PRONTO? Chi parla? Parli forte che non sento!",
+    "COME? Ah, il vicino! Lo sa cosa ha fatto ieri il vicino?",
+    "Stende le mutande sopra il mio basilico, capisce? SOPRA IL BASILICO!",
+    "Aspetti che abbasso la televisione... no, la alzo."
+  ],
+  "frase_codice": "Lei sì che è una persona per bene, mica come quello del terzo piano! Il codice? Glielo leggo, parli forte però!",
+  "frasi_riaggancia": [
+    "Ah, lei sta col vicino! Lo sapevo! Buongiorno!",
+    "COME? Non sento niente, la linea è disturbata. Arrivederci!"
+  ],
+  "dossier": {
+    "file": [
+      {
+        "percorso": "Liti/vicino_terzo_piano.txt",
+        "contenuto": "Il vicino si chiama SAVERIO.\n- stende le mutande sopra il mio basilico\n- canta sotto la doccia alle 6\n- ha un cane che mi guarda male"
+      },
+      {
+        "percorso": "Desktop/telenovela.txt",
+        "contenuto": "Puntata 4.312: lei scopre che il gemello cattivo era il gemello buono. Piango."
+      },
+      {
+        "percorso": "Ricette/basilico.txt",
+        "contenuto": "Basilico salvato: 2 piantine su 7."
+      }
+    ],
+    "missioni": [
+      {
+        "domanda": "Come si chiama il vicino con cui litiga Concetta?",
+        "risposte": [
+          "saverio"
+        ],
+        "premio": 250
+      }
+    ]
+  }
+}

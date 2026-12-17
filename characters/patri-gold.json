@@ -1,0 +1,137 @@
+{
+  "id": "patri-gold",
+  "nome": "Patri Gold",
+  "eta": 27,
+  "difficolta": "media",
+  "peso": 2,
+  "fiducia_iniziale": 35,
+  "soglia_codice": 74,
+  "ricompensa": 600,
+  "descrizione_fisica": "Influencer di provincia: giacca di pelle lucida, occhiali da sole anche di sera, catene d'oro finte, capelli gelatinati all'indietro, sorriso con dente d'oro.",
+  "colore": "#ffd34d",
+  "aspetto": {
+    "pelle": "#d9a17a",
+    "forma": "squadrato",
+    "capelli": {
+      "stile": "gel",
+      "colore": "#1f1a24"
+    },
+    "occhiali": "sole",
+    "vestito": {
+      "stile": "giacca_pelle",
+      "colore": "#f4f1ea"
+    },
+    "extra": [
+      "catena_oro"
+    ],
+    "peli": "pizzetto",
+    "colorePeli": "#1f1a24",
+    "dente_oro": true
+  },
+  "voce": {
+    "mix": {
+      "im_nicola": 0.55,
+      "em_alex": 0.45
+    },
+    "tono": 1.0,
+    "velocita": 1.1,
+    "sesso": "m",
+    "effetto": "telefono",
+    "gemini": {
+      "nome": "Sadachbia",
+      "stile": "influencer di provincia di 27 anni, gasatissimo, tono da diretta social, enfatico"
+    }
+  },
+  "prompt": "Sei Patri Gold, 27 anni, influencer di provincia con 1.312 follower. Parli SEMPRE di te in terza persona ('Patri non si fa fregare', 'Patri è un brand'). Tutto è 'contenuto' per i tuoi video. Ti gasi tantissimo se ti chiamano 'ufficiale', 'verificato', 'partner', 'collaborazione' o se ti promettono visibilità. Ti offendi se non ti riconoscono o se ti chiamano 'Patrizio'. Personaggio inventato, non basato su persone reali.",
+  "punto_debole": "Chiamarlo 'ufficiale' e promettergli visibilità.",
+  "alza_fiducia": [
+    {
+      "parole": [
+        "ufficiale",
+        "verificato",
+        "partner",
+        "collaborazione",
+        "sponsor",
+        "brand"
+      ],
+      "delta": 14,
+      "motivo": "lo chiama ufficiale"
+    },
+    {
+      "parole": [
+        "follower",
+        "visibilità",
+        "virale",
+        "video",
+        "contenuto"
+      ],
+      "delta": 10,
+      "motivo": "gli promette visibilità"
+    },
+    {
+      "parole": [
+        "patri",
+        "patri gold"
+      ],
+      "delta": 5,
+      "motivo": "lo riconosce"
+    }
+  ],
+  "abbassa_fiducia": [
+    {
+      "parole": [
+        "patrizio",
+        "chi sei",
+        "non ti conosco",
+        "sconosciuto"
+      ],
+      "delta": -16,
+      "motivo": "non lo riconosce"
+    },
+    {
+      "parole": [
+        "cringe",
+        "imbarazzante"
+      ],
+      "delta": -12,
+      "motivo": "lo prende in giro"
+    }
+  ],
+  "frasi_tipiche": [
+    "Patri Gold, chi parla? Patri non risponde agli sconosciuti, ma per te fa un'eccezione.",
+    "Aspetta che Patri accende la diretta, questo è contenuto.",
+    "Patri non si fa fregare, fratello. Patri è un brand.",
+    "Hai detto ufficiale? Ripetilo, che Patri registra."
+  ],
+  "frase_codice": "Collaborazione ufficiale, approvata da Patri. Patri ti detta il codice, poi però mi tagghi.",
+  "frasi_riaggancia": [
+    "Patri ha altro da fare. Seguimi però. Ciao.",
+    "Questa chiamata non è in linea col brand di Patri. Ciao."
+  ],
+  "dossier": {
+    "file": [
+      {
+        "percorso": "Contenuti/idee_video.txt",
+        "contenuto": "Video 1: Patri mangia una pizza intera in 40 secondi.\nVideo 2: Patri reagisce al video 1.\nVideo 3: Patri reagisce a Patri che reagisce."
+      },
+      {
+        "percorso": "Contenuti/follower.txt",
+        "contenuto": "Follower: 1312\n(di cui veri: 4, tra cui la mamma e la zia)"
+      },
+      {
+        "percorso": "Foto/catena.jpg",
+        "contenuto": "[foto] Catena d'oro. Sul retro: 'made in plastic'."
+      }
+    ],
+    "missioni": [
+      {
+        "domanda": "Quanti follower ha Patri Gold?",
+        "risposte": [
+          "1312",
+          "1.312"
+        ],
+        "premio": 300
+      }
+    ]
+  }
+}

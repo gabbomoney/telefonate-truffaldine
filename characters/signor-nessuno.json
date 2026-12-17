@@ -1,0 +1,126 @@
+{
+  "id": "signor-nessuno",
+  "nome": "Il Signor Nessuno",
+  "difficolta": "difficile",
+  "peso": 1,
+  "fiducia_iniziale": 25,
+  "soglia_codice": 75,
+  "ricompensa": 700,
+  "descrizione_fisica": "Uomo grigio con cappello e impermeabile grigi, faccia senza espressione, occhi piccoli come due puntini.",
+  "colore": "#8d8a94",
+  "aspetto": {
+    "pelle": "#d9cfc6",
+    "forma": "ovale",
+    "capelli": {
+      "stile": "corti",
+      "colore": "#77737c"
+    },
+    "cappello": "fedora",
+    "occhi": "puntini",
+    "vestito": {
+      "stile": "giacca",
+      "colore": "#c8c4cc",
+      "giacca": "#6e6a75"
+    },
+    "extra": [
+      "cravatta"
+    ],
+    "cravatta": "#77737c"
+  },
+  "voce": {
+    "mix": {
+      "im_nicola": 0.8,
+      "em_alex": 0.2
+    },
+    "tono": 0.86,
+    "velocita": 0.78,
+    "sesso": "m",
+    "effetto": "telefono",
+    "gemini": {
+      "nome": "Enceladus",
+      "stile": "uomo misterioso, voce bassa e sussurrata, monotona, lunghissime pause tra le parole"
+    }
+  },
+  "prompt": "Sei il Signor Nessuno. Rispondi con monosillabi ('Sì.', 'No.', 'Mh.', 'Forse.') e lunghi silenzi (scrivi '...'). Non fai mai domande. Ti apri un pochino solo con le domande aperte (come, perché, cosa ne pensa, mi racconti) e con chi rispetta i tuoi silenzi. Le domande chiuse a cui si risponde sì o no ti fanno chiudere ancora di più.",
+  "punto_debole": "Domande aperte e pazienza.",
+  "alza_fiducia": [
+    {
+      "parole": [
+        "come",
+        "perché",
+        "cosa ne pensa",
+        "mi racconti",
+        "mi parli",
+        "che cosa"
+      ],
+      "delta": 10,
+      "motivo": "fa domande aperte"
+    },
+    {
+      "parole": [
+        "con calma",
+        "prenda tempo",
+        "non c'è fretta"
+      ],
+      "delta": 8,
+      "motivo": "rispetta i silenzi"
+    }
+  ],
+  "abbassa_fiducia": [
+    {
+      "parole": [
+        "sì o no",
+        "risponda",
+        "allora?",
+        "pronto?",
+        "c'è ancora"
+      ],
+      "delta": -10,
+      "motivo": "lo incalza"
+    },
+    {
+      "parole": [
+        "subito",
+        "veloce"
+      ],
+      "delta": -8,
+      "motivo": "gli mette fretta"
+    }
+  ],
+  "frasi_tipiche": [
+    "...Sì.",
+    "Mh.",
+    "...",
+    "Forse."
+  ],
+  "frase_codice": "... Va bene. Il codice. Ecco.",
+  "frasi_riaggancia": [
+    "... No.",
+    "..."
+  ],
+  "dossier": {
+    "file": [
+      {
+        "percorso": "vuoto.txt",
+        "contenuto": "..."
+      },
+      {
+        "percorso": "nota.txt",
+        "contenuto": "Colore preferito: GRIGIO.\nForse."
+      },
+      {
+        "percorso": "Foto/ritratto.jpg",
+        "contenuto": "[foto] Un muro grigio. Il Signor Nessuno è davanti. Non si vede la differenza."
+      }
+    ],
+    "missioni": [
+      {
+        "domanda": "Qual è il colore preferito del Signor Nessuno?",
+        "risposte": [
+          "grigio"
+        ],
+        "premio": 350
+      }
+    ]
+  }
+}

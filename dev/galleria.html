@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><title>Galleria ritratti</title>
+<style>
+body{margin:0;background:#1e1a2b;font-family:Rubik,system-ui;color:#fff4e0;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{background:#fff4e0;border:3px solid #1e1a2b;border-radius:14px;overflow:hidden;color:#1e1a2b;box-shadow:4px 4px 0 #000}
+.pic{aspect-ratio:200/224;background:radial-gradient(circle at 30% 20%,#ffffff55,transparent 60%),var(--c);}
+.pic svg{width:100%;height:100%;display:block}
+.name{font-weight:700;padding:6px 8px;font-size:13px}
+.face-svg.blink .eye{transform:scaleY(.1)}
+.eye{transition:transform .06s}
+h2{margin:24px 0 8px}
+</style></head><body>
+<h2>Tutti i chiamanti</h2><div class="grid" id="all"></div>
+<h2>Espressioni (Nonna Rosetta, Ing. Brambilla, Patri Gold)</h2><div class="grid" id="exp"></div>
+<script type="module">
+import { faceMarkup, EXPRESSIONS, Face } from '/src/art/face.js';
+const mods = import.meta.glob('/characters/*.json', { eager: true, import: 'default' });
+const chars = Object.values(mods);
+const all = document.getElementById('all');
+for (const c of chars) all.insertAdjacentHTML('beforeend', `<div class="card"><div class="pic" style="--c:${c.colore}">${faceMarkup(c.aspetto)}</div><div class="name">${c.nome}</div></div>`);
+const exp = document.getElementById('exp');
+for (const id of ['nonna-rosetta','ing-brambilla','patri-gold']) {
+  const c = chars.find(x => x.id === id);
+  for (const e of EXPRESSIONS) exp.insertAdjacentHTML('beforeend', `<div class="card"><div class="pic" style="--c:${c.colore}">${faceMarkup(c.aspetto, e)}</div><div class="name">${e}</div></div>`);
+}
+// bocca animata
+const live = document.createElement('div'); live.className='card'; live.innerHTML='<div class="pic" style="--c:#e8412c"></div><div class="name">parla (animata)</div>';
+exp.prepend(live);
+const f = new Face(live.querySelector('.pic'), chars.find(x => x.id==='prof-cholito').aspetto);
+let t=0; setInterval(()=>{ t+=0.15; f.setMouth(Math.max(0, Math.sin(t*3)*0.6+Math.sin(t*7.3)*0.4)); }, 60);
+</script></body></html>

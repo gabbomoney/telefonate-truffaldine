@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env
+.env.*
+# Le chiavi API stanno SOLO nel localStorage del browser, mai nel repo.
+
+# configurazione locale dell'editor
+.claude/
