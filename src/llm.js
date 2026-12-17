@@ -83,7 +83,7 @@ async function gemini(s, system, history, userText, model) {
   contents.push({ role: 'user', parts: [{ text: userText }] });
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || s.geminiModel)}:generateContent`;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000); // mai attese infinite
+  const timer = setTimeout(() => ctrl.abort(), 15000); // meglio qualche secondo in più che una risposta fuori contesto, ma mai attese infinite
   const res = await fetch(url, {
     method: 'POST',
     signal: ctrl.signal,
@@ -148,7 +148,8 @@ export async function callerTurn(call, userText, onStatus, ctx = {}) {
   const s = getSettings();
   const system = buildSystemPrompt(call.char, call, ctx);
   if (s.provider === 'gemini') {
-    for (const model of [...new Set([s.judgeModel || 'gemini-flash-lite-latest', s.geminiModel])]) {
+    const fast = s.judgeModel || 'gemini-flash-lite-latest';
+    for (const model of [fast, fast, s.geminiModel]) {
       try {
         return sanitizeTurn(parseLLMJson(await gemini(s, system, call.history, userText, model)));
       } catch (e) {
@@ -156,9 +157,8 @@ export async function callerTurn(call, userText, onStatus, ctx = {}) {
         if (e.kind === 'auth' || e.kind === 'nokey') throw e;
       }
     }
-    // Google lento o al limite: il personaggio risponde comunque, la partita non si blocca
-    onStatus?.('Gemini è lento in questo momento: risposta rapida di riserva.');
-    return sanitizeTurn(parseLLMJson(await mockCallerTurn(call.char, call, userText)));
+    // niente risposte di riserva fuori contesto: si chiede di ripetere
+    throw new LLMError('Linea disturbata: il personaggio non ha sentito. Ripeti la frase (è già nel campo, premi Invio).', 'slow');
   }
   return withRetry(async () => {
     let raw;
