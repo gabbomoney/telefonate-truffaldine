@@ -12,7 +12,7 @@ export class Proximity {
   }
 
   init() {
-    if (this.ready || !this.net.peer || this.net.offline) return;
+    if (this.ready || !this.net?.peer || this.net.offline) return;
     this.ready = true;
     this.silent = audioCtx().createMediaStreamDestination().stream; // traccia muta di partenza
     this.net.peer.on('call', (call) => {
@@ -62,6 +62,7 @@ export class Proximity {
 
   /** In piedi: microfono acceso verso gli altri. Alla scrivania: silenzio. */
   async setTalking(on) {
+    try { this.init(); } catch {}
     if (!this.ready) return;
     this.talking = on;
     if (on && !this.mic) {
