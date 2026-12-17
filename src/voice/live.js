@@ -124,34 +124,35 @@ export class LiveCall {
       outputAudioTranscription: {},
       realtimeInputConfig: { automaticActivityDetection: { disabled: true } }, // push-to-talk
     };
-    await new Promise((resolve, reject) => {
-      let opened = false;
-      ai.live
-        .connect({
-          model,
-          config,
-          callbacks: {
-            onopen: () => {
-              opened = true;
-              resolve();
-            },
-            onmessage: (m) => this._onMessage(m),
-            onerror: (e) => {
-              const msg = e?.message || 'errore di connessione';
-              if (!opened) reject(new Error(msg));
-              else this.hooks.onError?.(msg);
-            },
-            onclose: (e) => {
-              const reason = e?.reason || '';
-              if (!opened) reject(new Error(reason || 'connessione chiusa'));
-              if (!this.closed) this.hooks.onClose?.(reason);
-              this.closed = true;
-            },
-          },
-        })
-        .then((s) => (this.session = s))
-        .catch(reject);
+    let opened = false;
+    let openOk, openErr;
+    const openP = new Promise((res, rej) => ((openOk = res), (openErr = rej)));
+    openP.catch(() => {});
+    this.session = await ai.live.connect({
+      model,
+      config,
+      callbacks: {
+        onopen: () => {
+          opened = true;
+          openOk();
+        },
+        onmessage: (m) => this._onMessage(m),
+        onerror: (e) => {
+          const msg = e?.message || 'errore di connessione';
+          if (!opened) openErr(new Error(msg));
+          else this.hooks.onError?.(msg);
+        },
+        onclose: (e) => {
+          const reason = e?.reason || '';
+          if (!opened) openErr(new Error(reason || 'connessione chiusa'));
+          if (!this.closed) this.hooks.onClose?.(reason);
+          this.closed = true;
+        },
+      },
     });
+    // la sessione esiste solo quando connect() ha restituito l'oggetto: solo allora si può parlare
+    await Promise.race([openP, new Promise((r) => setTimeout(r, 1500))]);
+    if (this.closed) throw new Error('connessione chiusa');
     this._levelLoop();
     this.hooks.onOpen?.();
   }
