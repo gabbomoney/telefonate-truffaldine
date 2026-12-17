@@ -125,7 +125,7 @@ export class Centralino {
           <div class="live">${this.call.mode === 'live' ? 'VOCE LIVE' : 'IN LINEA'}</div>
           <div class="thinking hidden"><i>.</i><i>.</i><i>.</i></div>
         </div>
-        ${cp ? `<details class="copione" open><summary>🗂 SCHEDA CLIENTE · voci raccolte al bar</summary><ul>${cp.dettagli.map((d) => `<li>${esc(d)}</li>`).join('')}</ul><p class="hint">La storia e le parole sono tue. Il codice te lo detta a voce: segnatelo e scrivilo tu in SuperConnect.</p></details>` : ''}
+        ${cp ? `<details class="copione"><summary>🗂 Cosa sai di questa persona (tocca per aprire)</summary><ul>${cp.dettagli.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></details>` : ''}
         <canvas class="wave" width="600" height="68"></canvas>
         <div class="log"></div>
         <div class="noise status hidden" style="margin:6px 12px 0">La stampante urla: il chiamante si fida la metà!</div>
