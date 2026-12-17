@@ -66,6 +66,17 @@ export class Net {
         this.myId = this.peer.id;
         this.peer.on('connection', (conn) => this._acceptConn(conn));
         this.peer.on('error', (e) => console.warn('[rete] errore peer', e.type || e));
+        // Se il telefono dell'host va in un'altra app (es. per mandare il codice su WhatsApp) il collegamento
+        // al "centralino" di PeerJS cade: chi è già dentro continua a giocare, ma i nuovi NON trovano la stanza.
+        // Quindi ci si ricollega subito e di continuo.
+        const recon = () => {
+          if (this.peer && !this.peer.destroyed && this.peer.disconnected) {
+            try { this.peer.reconnect(); } catch {}
+          }
+        };
+        this.peer.on('disconnected', () => setTimeout(recon, 500));
+        setInterval(recon, 3000);
+        document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && recon());
         return { room, offline: false };
       } catch (e) {
         if (e?.type === 'unavailable-id') continue; // stanza già usata: un'altra
@@ -92,6 +103,12 @@ export class Net {
   }
 
   async join(room, onTry = () => {}) {
+    if (this._joining) return this._joining; // doppio tocco su "Entra": un solo ingresso
+    this._joining = this._join(room, onTry).finally(() => (this._joining = null));
+    return this._joining;
+  }
+
+  async _join(room, onTry) {
     this.isHost = false;
     this.room = room.toUpperCase().trim();
     let lastErr;
@@ -108,9 +125,10 @@ export class Net {
         return;
       } catch (e) {
         lastErr = e;
-        if (e.fatal) break; // la stanza non esiste: inutile riprovare
         try { this.peer?.destroy(); } catch {}
         this.peer = null;
+        // anche "stanza non trovata" si riprova: l'host potrebbe essersi appena ricollegato
+        if (attempt < 3) await new Promise((r) => setTimeout(r, e.fatal ? 2500 : 500));
       }
     }
     throw lastErr;

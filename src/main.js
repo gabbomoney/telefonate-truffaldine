@@ -116,15 +116,20 @@ $('btnHost').onclick = async () => {
     host.tick((now - last) / 1000);
     last = now;
   }, 50);
-  net.toHost({ t: 'hello', name });
+  net.toHost({ t: 'hello', name, key: clientKey });
   enterLobby(room, offline);
 };
 
+// identificativo fisso di questo dispositivo: se rientri (o tocchi due volte) non nasce un tuo "clone"
+const clientKey = sessionStorage.getItem('tt-key') || Math.random().toString(36).slice(2) + Date.now().toString(36);
+sessionStorage.setItem('tt-key', clientKey);
 $('btnJoin').onclick = async () => {
+  if ($('btnJoin').disabled) return;
   sfx.unlock();
   const code = $('roomInput').value.trim().toUpperCase();
   if (code.length !== 4) return ($('menuStatus').textContent = 'Il codice stanza ha 4 lettere.');
   $('menuStatus').textContent = `Busso alla stanza ${code}…`;
+  $('btnJoin').disabled = true;
   try {
     await net.join(code, (n) => n > 1 && ($('menuStatus').textContent = `Busso alla stanza ${code}… (tentativo ${n} di 3)`));
     myId = net.myId;
@@ -133,10 +138,12 @@ $('btnJoin').onclick = async () => {
       bigText('HOST DISCONNESSO', 'bad');
       setTimeout(() => location.reload(), 2500);
     };
-    net.toHost({ t: 'hello', name: playerName() });
+    net.toHost({ t: 'hello', name: playerName(), key: clientKey });
     enterLobby(code, false);
   } catch (e) {
     $('menuStatus').textContent = e.message;
+  } finally {
+    $('btnJoin').disabled = false;
   }
 };
 $('roomInput').addEventListener('keydown', (e) => e.key === 'Enter' && $('btnJoin').click());

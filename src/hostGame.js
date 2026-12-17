@@ -114,10 +114,10 @@ export class HostGame {
     return true;
   }
 
-  removePlayer(id) {
+  removePlayer(id, quiet = false) {
     const p = this.state.players[id];
     if (!p) return;
-    this.feed(`${p.name} è uscito a prendere un caffè. Per sempre.`);
+    if (!quiet) this.feed(`${p.name} è uscito a prendere un caffè. Per sempre.`);
     if (p.callId) delete this.state.calls[p.callId], this.callObjs.delete(p.callId);
     delete this.state.players[id];
   }
@@ -415,7 +415,18 @@ export class HostGame {
     const p = s.players[from];
     switch (msg.t) {
       case 'hello': {
+        // stesso dispositivo rientrato (o doppio tocco): via il vecchio "clone"
+        const key = String(msg.key || '').slice(0, 40);
+        if (key) {
+          for (const old of Object.values(s.players)) {
+            if (old.key === key && old.id !== from) {
+              this.removePlayer(old.id, true);
+              this.net.kick(old.id);
+            }
+          }
+        }
         const ok = this.addPlayer(from, msg.name);
+        if (ok && s.players[from]) s.players[from].key = key;
         if (!ok) {
           this.net.sendTo(from, { t: 'full' });
           setTimeout(() => this.net.kick(from), 300);
