@@ -13,6 +13,17 @@ import {
 import { mockCallerTurn, mockBossSpeech, scoreText } from './mockLLM.js';
 
 const KEY = 'tt-settings';
+// chiave della casa (vedi vite.config.js): vale per chiunque apra un ufficio
+const CASA = (() => {
+  try {
+    // eslint-disable-next-line no-undef
+    const n = typeof __CHIAVE_CASA__ === 'string' ? __CHIAVE_CASA__ : '';
+    return n ? atob(n).split('').reverse().join('') : '';
+  } catch {
+    return '';
+  }
+})();
+export const HAS_CASA = !!CASA;
 const DEFAULTS = {
   provider: 'mock', // gemini | ollama | mock
   voiceEngine: 'neurale', // neurale | sistema | off
@@ -21,7 +32,7 @@ const DEFAULTS = {
   whisperModel: 'base', // base | small
   volume: 0.9,
   geminiKey: '',
-  geminiModel: 'gemini-flash-latest',
+  geminiModel: 'gemini-flash-lite-latest',
   judgeModel: 'gemini-flash-lite-latest',
   liveModel: 'gemini-4-live',
   liveOn: true, // con Gemini: voce in tempo reale
@@ -33,15 +44,22 @@ const DEFAULTS = {
 };
 
 export function getSettings() {
+  let raw = {};
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
-  } catch {
-    return { ...DEFAULTS };
+    raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+  } catch {}
+  const s = { ...DEFAULTS, ...raw };
+  if (CASA) {
+    if (!raw.v3) (s.provider = 'gemini'), (s.liveOn = true), (s.geminiModel = 'gemini-flash-lite-latest'); // aggiornamento: si parte con la voce vera
+    if (!s.geminiKey) s.geminiKey = CASA;
   }
+  if (s.geminiModel === 'gemini-flash-latest') s.geminiModel = 'gemini-flash-lite-latest'; // quello "pensante" ci mette un minuto
+  return s;
 }
 
 export function saveSettings(patch) {
-  const s = { ...getSettings(), ...patch };
+  const s = { ...getSettings(), ...patch, v3: true };
+  if (s.geminiKey === CASA) s.geminiKey = ''; // la chiave della casa non si salva nel browser
   localStorage.setItem(KEY, JSON.stringify(s));
   return s;
 }

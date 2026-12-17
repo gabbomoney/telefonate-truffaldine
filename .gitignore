@@ -8,3 +8,6 @@ dist/
 
 # configurazione locale dell'editor
 .claude/
+
+# chiave Gemini della casa: resta solo su questo Mac, entra nel sito pubblicato in forma nascosta
+.chiave-gemini
