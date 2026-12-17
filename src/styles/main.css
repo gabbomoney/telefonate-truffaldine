@@ -413,3 +413,7 @@ body.mobile .boss .right { padding: 14px; }
 body.mobile .boss table { font-size: 12px; }
 body.mobile .boss .verdict { font-size: 22px; }
 body.mobile #bigtext { font-size: 42px; white-space: normal; width: 90vw; }
+
+.keybox { border: var(--line); border-radius: 14px; background: #ffe39a; padding: 12px 14px; margin: 8px 0; box-shadow: var(--shadow); font-size: 14px; }
+.keybox ol { margin: 6px 0 10px; padding-left: 20px; line-height: 1.5; }
+.keybox a { color: var(--tomato-d); font-weight: 700; }

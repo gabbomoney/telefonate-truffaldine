@@ -6,7 +6,7 @@ import { byId, CHARACTERS } from './characters.js';
 import { getSettings, saveSettings, bossSpeech, callerTurn, judgeTurn } from './llm.js';
 import { speak, shutUp, onVoiceStatus, preloadNeural, neuralInfo } from './voice/tts.js';
 import { PushToTalk, diagnoseMic, maybePreloadWhisper } from './voice/stt.js';
-import { mintLiveToken, performText, DEFAULT_LIVE_MODEL } from './voice/live.js';
+import { mintLiveToken, performText, friendlyError, DEFAULT_LIVE_MODEL } from './voice/live.js';
 import { applyDeviceClass, isMobile } from './device.js';
 import { sfx } from './sfx.js';
 import { Face } from './art/face.js';
@@ -148,6 +148,25 @@ function openSettingsModal() {
   $('closeSettings').onclick = close;
 }
 $('btnSettings').onclick = openSettingsModal;
+$('lobbyKey').addEventListener('keydown', (e) => e.key === 'Enter' && $('btnKeySave').click());
+$('btnKeySave').onclick = async () => {
+  const key = $('lobbyKey').value.trim();
+  const st = $('keyStatus');
+  st.className = 'status';
+  if (!/^AIza[\w-]{20,}$/.test(key)) return (st.textContent = 'Non sembra una chiave Gemini: deve iniziare con "AIza".');
+  st.textContent = 'Controllo la chiave…';
+  try {
+    await mintLiveToken(key);
+    saveSettings({ provider: 'gemini', geminiKey: key, liveOn: true });
+    if (host) host.state.ai = roomAI();
+    st.className = 'status ok';
+    st.textContent = 'Chiave valida! Voce in tempo reale attiva per tutta la stanza.';
+    $('lobbyKey').value = '';
+    setTimeout(refreshLobbyChecks, 1200);
+  } catch (e) {
+    st.textContent = 'Chiave non accettata: ' + friendlyError(e);
+  }
+};
 $('btnSettingsLobby').onclick = openSettingsModal;
 
 // ================================================================ LOBBY
@@ -235,6 +254,7 @@ function refreshLobbyChecks() {
     $('chkAiTxt').textContent = names[s.provider];
     $('chkAiDot').className = 'dot-state ' + (s.provider === 'mock' ? 'wait' : s.provider === 'gemini' && !s.geminiKey ? 'err' : 'ok');
   }
+  show('keyBox', net.isHost && !(s.provider === 'gemini' && s.geminiKey));
   diagnoseMic().then((d) => {
     if (!d.ok) {
       $('chkMicDot').className = 'dot-state err';

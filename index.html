@@ -67,6 +67,13 @@
           <div class="check"><span class="dot-state" id="chkVoiceDot"></span><div style="flex: 1"><b>Voci neurali</b><span class="hint" id="chkVoiceTxt">…</span><div class="meter" style="margin-top: 6px"><i id="chkVoiceBar"></i></div></div></div>
           <div class="check"><span class="dot-state" id="chkMicDot"></span><div style="flex: 1"><b>Microfono</b><span class="hint" id="chkMicTxt">Non ancora provato</span><div class="meter" style="margin-top: 6px"><i id="chkMicBar"></i></div></div><button class="btn small" id="btnMicTest">Prova</button></div>
           <div class="check"><span class="dot-state" id="chkAiDot"></span><div style="flex: 1"><b>Cervello dei chiamanti</b><span class="hint" id="chkAiTxt">…</span></div><button class="btn small paper" id="btnSettingsLobby">Cambia</button></div>
+          <div class="keybox hidden" id="keyBox">
+            <b>Per personaggi veri che ti rispondono a voce serve la chiave Gemini (gratis, 1 minuto)</b>
+            <ol><li>Apri <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> e accedi con Google</li><li>Premi "Create API key" e copiala</li><li>Incollala qui sotto e premi Usa</li></ol>
+            <div class="join-row"><input class="input" id="lobbyKey" type="password" placeholder="Incolla qui la chiave (AIza…)" autocomplete="off" /><button class="btn green" id="btnKeySave">Usa</button></div>
+            <p class="status" id="keyStatus"></p>
+            <p class="hint">Solo chi apre l'ufficio la mette. Resta su questo dispositivo: agli amici arriva solo un pass temporaneo.</p>
+          </div>
           <p class="hint">Comandi: <kbd>Spazio</kbd> tieni premuto per parlare · <kbd>E</kbd> interagisci · <kbd>WASD</kbd> cammina · <kbd>F</kbd> pallina di carta</p>
         </div>
       </div>

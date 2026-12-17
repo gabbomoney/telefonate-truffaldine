@@ -181,8 +181,7 @@ export async function speak(text, voice = {}, hooks = {}) {
   const mobile = document.body.classList.contains('mobile');
   if (s.voiceEngine === 'neurale' && !mobile) {
     preloadNeural();
-    // niente ripiego robotico silenzioso: finché la voce neurale non è pronta si legge il testo
-    if (neural.status === 'loading' || neural.status === 'off') return;
+    // mentre la voce neurale si scarica parla una voce di sistema (meglio che il silenzio)
     if (neural.status === 'ready') {
       try {
         return await speakNeural(clean, voice, hooks);

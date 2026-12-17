@@ -273,7 +273,7 @@ export class Centralino {
     this.speaking = 0.3;
     const info = neuralInfo();
     if (getSettings().voiceEngine === 'neurale' && info.status === 'loading' && !document.body.classList.contains('mobile'))
-      this.setStatus(`Voce neurale in arrivo (${Math.round(info.progress * 100)}%): per ora leggi la risposta.`, true);
+      this.setStatus(`Voce provvisoria: quella vera si sta scaricando (${Math.round(info.progress * 100)}%). Con la chiave Gemini le voci sono subito umane.`, true);
     await speak(text, this.call?.char.voce, {
       onLevel: (v) => {
         this.face?.setMouth(v);

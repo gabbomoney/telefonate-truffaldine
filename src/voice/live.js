@@ -22,7 +22,7 @@ export function friendlyError(e) {
 export async function mintLiveToken(apiKey) {
   const now = Date.now();
   const config = {
-    uses: 1,
+    uses: 3, // margine per i modelli di riserva
     expireTime: new Date(now + 30 * 60e3).toISOString(),
     newSessionExpireTime: new Date(now + 3 * 60e3).toISOString(),
   };
@@ -86,13 +86,40 @@ export class LiveCall {
     this.talking = false;
   }
 
+  /** Prova il modello scelto e, se non esiste per questa chiave, quelli di riserva. */
   async connect() {
+    const models = [...new Set([this.model, 'gemini-4-live', 'gemini-live-1', 'gemini-2.5-flash-native-audio-preview-12-2025'])];
+    let last;
+    for (const m of models) {
+      try {
+        this.model = m;
+        return await this._connectOnce(m, this.voiceName);
+      } catch (e) {
+        last = e;
+        const msg = String(e?.message || e);
+        // voce non riconosciuta: stesso modello senza voce scelta
+        if (/voice/i.test(msg) && this.voiceName) {
+          try {
+            return await this._connectOnce(m, null);
+          } catch (e2) {
+            last = e2;
+          }
+        }
+        if (!/not found|NOT_FOUND|404|not supported|unsupported|invalid.*model|model/i.test(msg)) throw e; // chiave, quota, rete: inutile cambiare modello
+        console.warn('[live] modello non disponibile, provo il prossimo:', m, msg);
+      }
+    }
+    throw last;
+  }
+
+  async _connectOnce(model, voiceName) {
     const ai = new GoogleGenAI({ apiKey: this.token, httpOptions: { apiVersion: 'v1beta' } });
+    this.out?.close();
     this.out = createVoiceOutput(this.effect || 'telefono');
     const config = {
       responseModalities: [Modality.AUDIO],
       systemInstruction: this.system,
-      speechConfig: { languageCode: 'it', ...(this.voiceName ? { voiceConfig: { prebuiltVoiceConfig: { voiceName: this.voiceName } } } : {}) },
+      speechConfig: { languageCode: 'it', ...(voiceName ? { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } : {}) },
       inputAudioTranscription: {},
       outputAudioTranscription: {},
       realtimeInputConfig: { automaticActivityDetection: { disabled: true } }, // push-to-talk
@@ -101,7 +128,7 @@ export class LiveCall {
       let opened = false;
       ai.live
         .connect({
-          model: this.model,
+          model,
           config,
           callbacks: {
             onopen: () => {
