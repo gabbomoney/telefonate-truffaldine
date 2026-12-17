@@ -175,14 +175,17 @@ export class LiveCall {
       this.hooks.onCallerText?.(this.callerBuf.trim());
     }
     if (sc.interrupted) this.out.stop();
-    if (sc.turnComplete || sc.generationComplete) {
-      if (sc.turnComplete) {
-        const turn = { userText: this.userBuf.trim(), callerText: this.callerBuf.trim() };
-        this.userBuf = '';
-        this.callerBuf = '';
-        this.hooks.onTurn?.(turn);
-      }
-    }
+    if (sc.turnComplete || sc.generationComplete) this._flushTurn();
+  }
+
+  /** Chiude il turno una sola volta: a fine generazione, a fine turno, o quando il giocatore riparla. */
+  _flushTurn() {
+    if (!this.userBuf && !this.callerBuf && !this.turnPending) return;
+    const turn = { userText: this.userBuf.trim(), callerText: this.callerBuf.trim() };
+    this.userBuf = '';
+    this.callerBuf = '';
+    this.turnPending = false;
+    this.hooks.onTurn?.(turn);
   }
 
   _levelLoop() {
@@ -197,7 +200,9 @@ export class LiveCall {
   /** Tasto premuto: si parla. */
   async startTalking() {
     if (this.talking || this.closed) return;
+    this._flushTurn();
     this.talking = true;
+    this.turnPending = true;
     this.out.stop(); // se il chiamante stava parlando, lo interrompi
     const stream = await getMicStream();
     if (!this.talking) return;
@@ -236,6 +241,8 @@ export class LiveCall {
   /** Testo scritto o indicazioni di regia (che il personaggio non legge ad alta voce). */
   sayText(text) {
     if (this.closed) return;
+    this._flushTurn();
+    this.turnPending = true;
     this.out.stop();
     this.session.sendClientContent({ turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true });
   }

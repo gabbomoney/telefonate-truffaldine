@@ -293,6 +293,7 @@ export class Centralino {
     this.setPartial('');
     try {
       if (this.live) {
+        this.live._flushTurn(); // chiude prima la risposta precedente, con la sua battuta
         this.curCaller = null;
         await this.live.startTalking();
       } else {
@@ -334,6 +335,7 @@ export class Centralino {
     if (!text || !this.call || this.call.status !== 'active') return;
     this.el.input.value = '';
     if (this.live) {
+      this.live._flushTurn();
       this.curCaller = null;
       this.pendingTyped = text;
       this.addMsg('player', text, this.me());
