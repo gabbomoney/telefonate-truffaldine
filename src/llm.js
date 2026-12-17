@@ -179,7 +179,7 @@ export async function bossSpeech(stats) {
     else if (s.provider === 'ollama') raw = await ollama(s, BOSS_PROMPT, [], user);
     else raw = await mockBossSpeech(stats);
     const d = parseLLMJson(raw);
-    if (d?.discorso) return String(d.discorso).slice(0, 1200);
+    if (d?.discorso) return String(d.discorso).slice(0, 400);
   } catch (e) {
     console.warn('[capo] fallback mock:', e.message);
   }

@@ -6,7 +6,7 @@ import { byId, CHARACTERS } from './characters.js';
 import { getSettings, saveSettings, bossSpeech, callerTurn, judgeTurn } from './llm.js';
 import { speak, shutUp, onVoiceStatus, preloadNeural, neuralInfo } from './voice/tts.js';
 import { PushToTalk, diagnoseMic, maybePreloadWhisper } from './voice/stt.js';
-import { mintLiveToken, performText, friendlyError, DEFAULT_LIVE_MODEL } from './voice/live.js';
+import { mintLiveToken, performText, stopPerformances, friendlyError, DEFAULT_LIVE_MODEL } from './voice/live.js';
 import { applyDeviceClass, isMobile } from './device.js';
 import { Proximity } from './voice/proximity.js';
 import { sfx } from './sfx.js';
@@ -65,15 +65,25 @@ function requestToken() {
   });
 }
 /** Voce del capo: Gemini Live se la stanza è in modalità voce, altrimenti sintesi locale. */
+// Il capo parla UNA voce alla volta: una nuova battuta zittisce la precedente.
+let bossGen = 0;
+function bossQuiet() {
+  bossGen++;
+  stopPerformances('boss');
+}
 async function bossSay(text, hooks = {}) {
+  bossQuiet();
+  const gen = bossGen;
   if (state?.ai?.mode === 'live') {
     try {
       const token = await requestToken();
-      return await performText(token, { model: state.ai.liveModel, voiceName: BOSS_VOICE.gemini.nome, style: BOSS_VOICE.gemini.stile, text, effect: 'urlo', onLevel: hooks.onLevel });
+      if (gen !== bossGen) return;
+      return await performText(token, { model: state.ai.liveModel, voiceName: BOSS_VOICE.gemini.nome, style: BOSS_VOICE.gemini.stile, text, effect: 'urlo', onLevel: hooks.onLevel, tag: 'boss' });
     } catch (e) {
       console.warn('[capo] voce live non disponibile', e.message);
     }
   }
+  if (gen !== bossGen) return;
   return speak(text, BOSS_VOICE, hooks);
 }
 
@@ -569,6 +579,8 @@ net.onMessage = (msg) => {
       break;
     case 'dayStart':
       shutUp();
+      bossQuiet(); // rivincita: il capo smette subito di parlare
+      clearInterval(openBoss.tw);
       postit.length = 0;
       renderPostit();
       enterDesk(!centralino);
@@ -731,6 +743,9 @@ function interact() {
     navigator.vibrate?.(30);
   } else if (it.id === 'door') {
     sfx.bang();
+    // bussare a raffica: risponde al massimo una volta ogni 6 secondi
+    if (performance.now() - (interact.lastKnock || 0) < 6000) return;
+    interact.lastKnock = performance.now();
     bossSay(['OCCUPATO! Sto mangiando!', 'Chi è?! Torna a lavorare!', 'Se bussi ancora ti abbasso lo stipendio!'][Math.floor(Math.random() * 3)]);
   } else if (it.id === 'board') {
     const r = Object.values(state.players).sort((a, b) => b.money - a.money);
@@ -864,6 +879,7 @@ $('btnEnd').onclick = endGame;
 $('mEnd').onclick = endGame;
 $('btnNext').onclick = () => {
   shutUp();
+  bossQuiet();
   net.toHost({ t: 'next' });
 };
 

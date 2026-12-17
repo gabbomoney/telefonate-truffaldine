@@ -264,7 +264,13 @@ export class LiveCall {
 }
 
 /** Fa recitare un testo già scritto (es. il discorso del capo) con una voce Gemini. */
-export async function performText(token, { model, voiceName, style, text, effect = 'urlo', onLevel }) {
+const performances = new Map(); // call -> {tag, stop}
+/** Zittisce subito le recite in corso con quell'etichetta (es. il capo). */
+export function stopPerformances(tag) {
+  for (const [call, p] of performances) if (!tag || p.tag === tag) p.stop();
+}
+
+export async function performText(token, { model, voiceName, style, text, effect = 'urlo', onLevel, tag = '' }) {
   const call = new LiveCall({
     token,
     model,
@@ -273,8 +279,18 @@ export async function performText(token, { model, voiceName, style, text, effect
     system: `Sei un attore italiano. Quando ricevi un testo, lo reciti ad alta voce PAROLA PER PAROLA, senza aggiungere né togliere nulla, in italiano. Le parti tra asterischi sono azioni: non leggerle. Stile: ${style}`,
     hooks: { onLevel },
   });
-  await call.connect();
+  let stopped = false;
+  let finish = () => {};
+  performances.set(call, { tag, stop: () => ((stopped = true), call.out?.stop?.(), call.close(), finish()) });
+  try {
+    await call.connect();
+  } catch (e) {
+    performances.delete(call);
+    throw e;
+  }
+  if (stopped) return;
   await new Promise((resolve) => {
+    finish = resolve;
     call.hooks.onTurn = () => {
       const done = () => setTimeout(resolve, 300);
       if (call.speaking) call.out.onIdle = done;
@@ -283,5 +299,6 @@ export async function performText(token, { model, voiceName, style, text, effect
     call.sayText(`Recita questo testo: «${text}»`);
     setTimeout(resolve, 60000);
   });
+  performances.delete(call);
   call.close();
 }
