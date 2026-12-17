@@ -3,7 +3,7 @@
 // Funziona su qualunque browser e telefono: il lavoro pesante lo fa il servizio, non il dispositivo.
 import { GoogleGenAI, Modality } from '@google/genai';
 import { createVoiceOutput } from './tts.js';
-import { getMicStream } from './stt.js';
+import { getMicStream, releaseMic } from './stt.js';
 
 export const DEFAULT_LIVE_MODEL = 'gemini-4-live';
 
@@ -232,6 +232,7 @@ export class LiveCall {
     await new Promise((r) => setTimeout(r, 250)); // l'ultima sillaba
     this.talking = false;
     try { this.src?.disconnect(); this.proc?.disconnect(); } catch {}
+    releaseMic(); // le cuffie Bluetooth tornano in alta qualità mentre il personaggio risponde
     this.hooks.onMicLevel?.(0);
     try {
       this.session.sendRealtimeInput({ activityEnd: {} });
@@ -256,6 +257,7 @@ export class LiveCall {
     this.closed = true;
     this.talking = false;
     try { this.src?.disconnect(); this.proc?.disconnect(); } catch {}
+    releaseMic();
     try { this.session?.close(); } catch {}
     this.out?.close();
   }

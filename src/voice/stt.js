@@ -32,12 +32,34 @@ export async function diagnoseMic() {
 }
 
 let stream = null;
+const BT = /airpods|bluetooth|buds|headset|hands-free|handsfree|bose|sony|jbl|beats|wh-|wf-|soundcore|jabra/i;
+let preferredMic = null; // microfono non Bluetooth, se esiste
+
+/** Spegne il microfono: le cuffie Bluetooth tornano subito in alta qualità. */
+export function releaseMic() {
+  stream?.getTracks().forEach((t) => t.stop());
+  stream = null;
+}
+
 export async function getMicStream() {
   if (stream && stream.getAudioTracks().some((t) => t.readyState === 'live')) return stream;
   const d = await diagnoseMic();
   if (!d.ok) throw Object.assign(new Error(d.help), { reason: d.reason });
+  const constraints = (deviceId) => ({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) } });
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    stream = await navigator.mediaDevices.getUserMedia(constraints(preferredMic));
+    // Le cuffie Bluetooth, quando il loro microfono è acceso, passano in "modalità telefonata"
+    // (audio compresso, voce robotica). Se c'è un altro microfono (quello del computer), usiamo quello.
+    const label = stream.getAudioTracks()[0]?.label || '';
+    if (!preferredMic && BT.test(label)) {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === 'audioinput' && x.deviceId && x.deviceId !== 'default' && x.deviceId !== 'communications');
+      const alt = devs.find((x) => !BT.test(x.label));
+      if (alt) {
+        releaseMic();
+        preferredMic = alt.deviceId;
+        stream = await navigator.mediaDevices.getUserMedia(constraints(alt.deviceId));
+      }
+    }
     return stream;
   } catch (e) {
     const map = {
@@ -236,6 +258,7 @@ export class PushToTalk {
   async stop() {
     if (!this.active) return '';
     this.active = false;
+    setTimeout(releaseMic, 400);
     try { this.src?.disconnect(); } catch {}
     if (this.mode === 'chrome' && this.rec) {
       await new Promise((r) => setTimeout(r, 250)); // l'ultima sillaba

@@ -171,7 +171,7 @@ export class Centralino {
     this.talk(first);
   }
 
-  async startLive() {
+  async startLive(resumeCue) {
     const c = this.call;
     this.el.thinking.classList.remove('hidden');
     this.setStatus('Collego la voce in tempo reale…', true);
@@ -196,9 +196,17 @@ export class Centralino {
           onTurn: (turn) => this.onLiveTurn(turn),
           onError: (m) => this.setStatus('Voce: ' + friendlyError(m)),
           onClose: (reason) => {
-            if (this.call === c && c.status === 'active') {
-              this.setStatus('La linea vocale si è chiusa' + (reason ? `: ${reason}` : '') + '. Continui a testo.');
-              this.live = null;
+            if (this.call !== c || c.status !== 'active') return;
+            console.warn('[live] linea chiusa', reason);
+            this.live = null;
+            if (!c.reconnected) {
+              // riaggancia da solo, con un riassunto per non perdere il filo
+              c.reconnected = true;
+              this.setStatus('La linea vocale è caduta: la riaggancio…', true);
+              const recap = [...(this.el?.log.querySelectorAll('.msg') || [])].slice(-6).map((m) => m.innerText.replace(/\n/g, ': ')).join(' | ');
+              this.startLive(`[REGIA: la linea è caduta un attimo e si è ristabilita. Non ripresentarti: continua la conversazione da dove eravate. Ultime battute: ${recap}]`);
+            } else {
+              this.setStatus('La linea vocale si è chiusa' + (reason ? `: ${friendlyError(reason)}` : '') + '. Continui a testo.');
               c.mode = 'text';
             }
           },
@@ -208,7 +216,7 @@ export class Centralino {
       if (this.call !== c) return this.live?.close();
       this.setStatus('');
       this.pendingTyped = null;
-      this.live.sayText(liveCue('apertura', c.char));
+      this.live.sayText(resumeCue || liveCue('apertura', c.char));
     } catch (e) {
       console.warn('[live]', e);
       if (this.call !== c) return;
@@ -216,7 +224,7 @@ export class Centralino {
       c.mode = 'text';
       this.el.thinking.classList.add('hidden');
       this.setStatus(`Voce in tempo reale non disponibile: ${friendlyError(e)}. Continui a testo.`);
-      this.startText();
+      if (!resumeCue) this.startText();
     }
   }
 
