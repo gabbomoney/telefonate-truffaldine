@@ -160,7 +160,7 @@ export class Centralino {
     mic.addEventListener('contextmenu', (e) => e.preventDefault());
 
     sfx.pickup();
-    setLineNoise(true);
+    if (this.call.mode !== 'live') setLineNoise(true); // in voce live niente fruscio: la voce deve essere pulita
     if (this.call.mode === 'live') this.startLive();
     else this.startText();
   }

@@ -115,7 +115,7 @@ export class LiveCall {
   async _connectOnce(model, voiceName) {
     const ai = new GoogleGenAI({ apiKey: this.token, httpOptions: { apiVersion: 'v1beta' } });
     this.out?.close();
-    this.out = createVoiceOutput(this.effect || 'telefono');
+    this.out = createVoiceOutput('naturale');
     const config = {
       responseModalities: [Modality.AUDIO],
       systemInstruction: this.system,

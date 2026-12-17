@@ -4,7 +4,7 @@
   "difficolta": "difficile",
   "peso": 0.25,
   "fiducia_iniziale": 30,
-  "soglia_codice": 70,
+  "soglia_codice": 75,
   "ricompensa": 1500,
   "descrizione_fisica": "Un piccione di città, piume grigie con riflessi verdi e viola, occhi arancioni, sguardo giudicante. Nessuno sa come abbia un telefono.",
   "colore": "#9aa4b5",

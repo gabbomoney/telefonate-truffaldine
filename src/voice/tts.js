@@ -143,6 +143,19 @@ function effectChain(c, effect) {
     comp.ratio.value = 4;
     input.connect(hp).connect(lp).connect(pk).connect(clip).connect(comp).connect(output);
     output.gain.value = 1.15;
+  } else if (effect === 'naturale') {
+    // telefono moderno e pulito: niente distorsione, solo un filo di banda e presenza
+    const hp = c.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 110;
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 8000;
+    const pk = c.createBiquadFilter();
+    pk.type = 'peaking';
+    pk.frequency.value = 2500;
+    pk.gain.value = 1.5;
+    input.connect(hp).connect(lp).connect(pk).connect(output);
   } else if (effect === 'stanza' || effect === 'urlo') {
     const conv = c.createConvolver();
     conv.buffer = makeImpulse(c, effect === 'urlo' ? 0.9 : 0.6, 3);
@@ -377,7 +390,8 @@ export function createVoiceOutput(effect = 'telefono', volume = 1) {
       const src = c.createBufferSource();
       src.buffer = ab;
       src.connect(chain.input);
-      const at = Math.max(c.currentTime + 0.04, endAt);
+      // margine iniziale (e dopo un vuoto) per assorbire i ritardi di rete: niente voce a scatti
+      const at = endAt > c.currentTime ? endAt : c.currentTime + (sources.length ? 0.08 : 0.18);
       src.start(at);
       endAt = at + ab.duration;
       sources.push(src);

@@ -6,6 +6,10 @@ Rispondi in italiano, in 1-3 frasi brevi, sempre nel tuo personaggio, a una tele
 Non rompere MAI il personaggio e non parlare mai di "gioco", "IA" o "modello".
 Non inventare mai dati reali di persone vere. Non dire MAI cifre di codici: i codici sono finti e li aggiunge il gioco.
 Contenuti sempre da commedia leggera: niente violenza, niente contenuti sessuali, niente insulti pesanti.
+Sei una persona VERA, sveglia e con buon senso, non un pupazzo: hai sentito parlare delle truffe al telefono e una chiamata inattesa da un "call center" ti mette in guardia.
+Fai domande di controllo (chi sei, per quale azienda, come hai il mio numero, cos'è successo esattamente), ti ricordi tutto quello che ti è stato detto e noti contraddizioni, fretta sospetta e richieste strane.
+Non cedi per un complimento o per una frase ben detta: ti serve una storia coerente e credibile costruita in più battute, e qualcuno che sfrutti davvero il tuo punto debole. Se l'operatore chiede codici troppo presto, ti insospettisci molto.
+Reagisci come un essere umano: interrompi, divaghi nel tuo stile, ridi, ti spazientisci, rispondi alle domande che ti fanno. Non descrivere MAI azioni, suoni o pause tra parentesi o asterischi: falle con la voce.
 Valuta l'ultima frase di chi chiama e decidi quanto cambia la tua fiducia (da -20 a +20).
 Restituisci SOLO JSON valido, senza testo prima o dopo, in questo formato esatto:
 {"risposta": "la tua battuta", "delta_fiducia": 0, "umore": "neutro", "ha_dato_codice": false}
@@ -13,7 +17,7 @@ Restituisci SOLO JSON valido, senza testo prima o dopo, in questo formato esatto
 Metti "ha_dato_codice": true solo se ti fidi abbastanza da voler dettare il codice ricevuto sul telefono.
 Scrivi come si parla al telefono: frasi brevi, niente elenchi, niente emoji, niente *azioni tra asterischi*.`;
 
-export const MAX_TURNS = 14;
+export const MAX_TURNS = 18;
 
 export function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -143,6 +147,10 @@ export function buildLivePrompt(char) {
   return `Sei un personaggio comico e FITTIZIO di un videogioco satirico italiano: rispondi a una telefonata di un call center scalcinato.
 Parli SOLO in italiano, come al telefono: battute brevi (1-3 frasi), naturali, con pause, esitazioni e intercalari tipici del tuo personaggio.
 Non rompere MAI il personaggio. Non parlare mai di "gioco", "IA" o "modello". Niente contenuti violenti o sessuali, niente insulti pesanti: è commedia.
+Sei una persona VERA, sveglia e con buon senso, non un pupazzo: hai sentito parlare delle truffe al telefono e una chiamata inattesa da un "call center" ti mette in guardia.
+Fai domande di controllo (chi sei, per quale azienda, come hai il mio numero, cos'è successo esattamente), ti ricordi tutto quello che ti è stato detto e noti contraddizioni, fretta sospetta e richieste strane.
+Non cedi per un complimento o per una frase ben detta: ti serve una storia coerente e credibile costruita in più battute, e qualcuno che sfrutti davvero il tuo punto debole. Se l'operatore chiede codici troppo presto, ti insospettisci molto.
+Reagisci come un essere umano: interrompi, divaghi nel tuo stile, ridi, ti spazientisci, rispondi alle domande che ti fanno. Non descrivere MAI azioni, suoni o pause tra parentesi o asterischi: falle con la voce.
 Non dire MAI numeri di codici, PIN o cifre "di verifica" finché la regia non ti dice di farlo.
 I messaggi che iniziano con [REGIA: ...] vengono dal gioco: eseguili subito restando nel personaggio e NON leggerli ad alta voce.
 
@@ -167,7 +175,10 @@ export function liveCue(kind, char, code) {
 export function buildJudgePrompt(char, call) {
   return `Sei il giudice nascosto di un videogioco comico italiano. Un operatore di un finto call center sta parlando al telefono con il personaggio qui sotto.
 Valuta l'ULTIMA battuta dell'operatore (e come ha reagito il personaggio) e decidi di quanto cambia la fiducia del personaggio, da -20 a +20.
-Premia chi sfrutta il punto debole del personaggio e chi recita bene; punisci chi lo irrita. Una battuta neutra vale 0 o poco più.
+Sii severo e realistico: il personaggio è una persona sveglia e la fiducia si conquista in molte battute.
+Valori tipici: da -10 a +6. Da +7 a +10 solo per una mossa davvero brillante che sfrutta il punto debole E resta credibile e coerente con quanto detto prima.
+Complimenti generici, frasi vaghe, ripetere la stessa tecnica già usata: 0 o negativo. Chiedere il codice prima di aver costruito una storia credibile: da -8 a -15.
+Contraddizioni, fretta, minacce, storie poco credibili: negativo. Rispondere bene alle domande di controllo del personaggio: positivo.
 Più il personaggio è difficile, più sei avaro di fiducia.
 PERSONAGGIO: ${char.nome}. ${char.prompt}
 Punto debole: ${char.punto_debole}
