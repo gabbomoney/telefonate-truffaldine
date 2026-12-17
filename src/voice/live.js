@@ -240,11 +240,11 @@ export class LiveCall {
   }
 
   /** Testo scritto o indicazioni di regia (che il personaggio non legge ad alta voce). */
-  sayText(text) {
+  sayText(text, { interrupt = true } = {}) {
     if (this.closed) return;
     this._flushTurn();
     this.turnPending = true;
-    this.out.stop();
+    if (interrupt) this.out.stop();
     this.session.sendClientContent({ turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true });
   }
 

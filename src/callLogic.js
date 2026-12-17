@@ -47,7 +47,7 @@ La fiducia SCENDE se: ${abbassa || 'ti trattano male'}.
 Frasi tipiche (ispirati, non ripeterle identiche): ${(char.frasi_tipiche || []).map((f) => `"${f}"`).join(' ')}
 Difficoltà: ${char.difficolta}. Più è alta, più sei avaro di fiducia.
 ${copionePrompt(call.copione)}${call.status === 'code' ? "\nHAI GIÀ DETTATO IL CODICE all'operatore: non ridarlo. La telefonata continua: reagisci a quello che ti dice (se ti ringrazia, se ti prende in giro, se ti insulta) restando nel personaggio." : ''}
-Fiducia attuale: ${Math.round(call.trust)}/100. Dai il codice quando la fiducia supera ${char.soglia_codice ?? 75} e te lo chiedono.${char.mai_codice ? '\nNON hai nessun codice: "ha_dato_codice" è sempre false.' : ''}${ctx.rumore ? '\nIn sottofondo, dalla parte di chi chiama, si sente una stampante impazzita che urla: lamentatene e fidati di meno.' : ''}`;
+Fiducia attuale: ${Math.round(call.trust)}/100. Non dire MAI cifre del codice di tua iniziativa: se l'operatore te lo chiede e ti fidi (fiducia sopra ${(char.soglia_codice ?? 75) - 10}), metti "ha_dato_codice": true e il gioco aggiunge il codice.${char.mai_codice ? '\nNON hai nessun codice: "ha_dato_codice" è sempre false.' : ''}${ctx.rumore ? '\nIn sottofondo, dalla parte di chi chiama, si sente una stampante impazzita che urla: lamentatene e fidati di meno.' : ''}`;
 }
 
 /** Estrae il primo oggetto JSON da un testo (toglie ```json e chiacchiere varie). */
@@ -106,7 +106,8 @@ export function applyTurn(call, playerText, turn, rand = Math.random, ctx = {}) 
   if (char.mai_codice || call.status !== 'active') {
     // niente codice (o già dettato: la chiamata continua finché l'operatore non riattacca)
     // personaggi intruffabili (es. bambino): niente codice mai
-  } else if (call.trust >= soglia || ((turn.ha_dato_codice || asksCode(playerText)) && call.trust >= soglia - 10)) {
+  } else if (asksCode(playerText) && (call.trust >= soglia - 10 || (turn.ha_dato_codice && call.trust >= soglia - 15))) {
+    // il codice arriva SOLO quando l'operatore lo chiede (mai a caso a metà discorso)
     call.status = 'code';
     line = `${line} ${char.frase_codice ?? 'Va bene, ecco il codice.'} Il codice è: ${spellCode(call.code)}.`;
     event = 'code';
@@ -219,7 +220,7 @@ export function applyJudgement(call, userText, callerText, judged) {
   let event = null;
   if (call.status === 'active') {
     const soglia = char.soglia_codice ?? 75;
-    if (!char.mai_codice && (call.trust >= soglia || (asksCode(userText) && call.trust >= soglia - 10))) event = 'code';
+    if (!char.mai_codice && asksCode(userText) && call.trust >= soglia - 10) event = 'code';
     else if (call.trust <= 0 || call.turns >= MAX_TURNS) event = 'hungup';
     if (event) call.status = event === 'code' ? 'code' : 'hungup';
   }

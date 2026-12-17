@@ -730,12 +730,18 @@ export function createOffice(container, opts = {}) {
   const rod = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 8), '#2c2640');
   rod.position.set(0, 4.05, 0.6);
   const beam = box(ROOM.w, 0.22, 0.32, '#5a4636', { line: 1.0 });
-  beam.position.set(0, 4.45, 0.6);
+  beam.position.set(0, ROOM.h - 0.12, 0.6);
   const lampShade = mesh(new THREE.CylinderGeometry(0.12, 0.22, 0.16, 14, 1, true), '#2c2640');
   lampShade.position.set(0, 3.57, 0.6);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff1c2' }));
   bulb.position.set(0, 3.5, 0.6);
   scene.add(rod, beam, lampShade, bulb);
+  // soffitto: visibile solo quando sei in piedi (dall'alto coprirebbe la vista dell'ufficio)
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), toon('#3a2f3f'));
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.set(0, ROOM.h, 0);
+  ceiling.visible = false;
+  scene.add(ceiling);
 
   // piccione
   const pigeon = new THREE.Group();
@@ -988,19 +994,24 @@ export function createOffice(container, opts = {}) {
     // render
     if (view === 'walk') {
       // terza persona, dietro le spalle
-      const back = camera.aspect < 1 ? 3.6 : 3.2;
-      const want = new THREE.Vector3(me.x - Math.sin(camYaw) * back, (me.y || 0) + 2.1, me.z - Math.cos(camYaw) * back);
-      want.x = Math.max(-ROOM.w / 2 + 0.4, Math.min(ROOM.w / 2 - 0.4, want.x));
-      want.z = Math.max(-ROOM.d / 2 + 0.4, Math.min(ROOM.d / 2 - 0.2, want.z));
+      // telefono in verticale: camera un po' più alta e campo più stretto (niente bande nere sopra e sotto)
+      const portrait = camera.aspect < 1;
+      const back = portrait ? 3.4 : 3.2;
+      const want = new THREE.Vector3(me.x - Math.sin(camYaw) * back, (me.y || 0) + (portrait ? 2.5 : 2.1), me.z - Math.cos(camYaw) * back);
+      want.x = Math.max(-ROOM.w / 2 + 0.5, Math.min(ROOM.w / 2 - 0.5, want.x));
+      want.z = Math.max(-ROOM.d / 2 + 0.5, Math.min(ROOM.d / 2 - 0.7, want.z));
       camera.position.lerp(want, 0.18);
-      camTarget.lerp(new THREE.Vector3(me.x + Math.sin(camYaw) * 2.5, (me.y || 0) + 1.25, me.z + Math.cos(camYaw) * 2.5), 0.25);
+      camTarget.lerp(new THREE.Vector3(me.x + Math.sin(camYaw) * 2.5, (me.y || 0) + (portrait ? 0.95 : 1.25), me.z + Math.cos(camYaw) * 2.5), 0.25);
       camera.lookAt(camTarget);
-      if (camera.fov !== 68) (camera.fov = 68), camera.updateProjectionMatrix();
+      const fov = portrait ? 60 : 68;
+      if (camera.fov !== fov) (camera.fov = fov), camera.updateProjectionMatrix();
+      ceiling.visible = me.mode === 'walk';
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, renderer.domElement.clientWidth, renderer.domElement.clientHeight);
       if (mobile) renderer.render(scene, camera);
       else composer.render();
     } else if (view === 'cam' && camRect) {
+      ceiling.visible = false;
       const H = renderer.domElement.clientHeight;
       const { x, y, w, h } = camRect;
       renderer.setScissorTest(true);

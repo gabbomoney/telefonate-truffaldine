@@ -200,7 +200,7 @@ export class Centralino {
           onTurn: (turn) => this.onLiveTurn(turn),
           onError: (m) => this.setStatus('Voce: ' + friendlyError(m)),
           onClose: (reason) => {
-            if (this.call !== c || c.status !== 'active') return;
+            if (this.call !== c || c.status === 'hungup') return;
             console.warn('[live] linea chiusa', reason);
             this.live = null;
             if (!c.reconnected) {
@@ -322,7 +322,7 @@ export class Centralino {
 
   // ------------------------------------------------------------ push-to-talk
   async pttDown() {
-    if (!this.call || this.pttOn || this.call.status !== 'active') return;
+    if (!this.call || this.pttOn || this.call.status === 'hungup') return; // dopo il codice si continua a parlare
     this.pttOn = true;
     this.el.mic.classList.add('on');
     this.setStatus('');
@@ -368,7 +368,7 @@ export class Centralino {
 
   sayTyped() {
     const text = this.el?.input.value.trim();
-    if (!text || !this.call || this.call.status !== 'active') return;
+    if (!text || !this.call || this.call.status === 'hungup') return;
     this.el.input.value = '';
     if (this.live) {
       this.live._flushTurn();
@@ -407,6 +407,7 @@ export class Centralino {
     this.pendingTyped = null;
     if (callerText && !this.curCaller) this.addMsg('caller', callerText, this.call.char.nome);
     this.curCaller = null;
+    setTimeout(() => this._tryCue(), 300);
     if (this.call.status === 'code') return; // codice già dettato: si chiacchiera finché riattacchi tu
     if (this.call.status !== 'active') {
       // il personaggio ha riattaccato: si chiude
@@ -416,6 +417,19 @@ export class Centralino {
       return;
     }
     if (said) this.ctx.net.toHost({ t: 'judge', userText: said, callerText });
+  }
+  deliverCue(cue) {
+    this.pendingCue = cue;
+    this._tryCue();
+  }
+  _tryCue() {
+    const live = this.live;
+    if (!this.pendingCue || !live || !this.call) return;
+    if (this.pttOn) return; // riprova quando il personaggio ha risposto alla tua battuta
+    if (live.speaking) return void (live.out.onIdle = () => setTimeout(() => this._tryCue(), 350));
+    const cue = this.pendingCue;
+    this.pendingCue = null;
+    live.sayText(cue, { interrupt: false });
   }
   insertBefore(ref, kind, text, who) {
     const el = this.addMsg(kind, text, who);
@@ -438,8 +452,8 @@ export class Centralino {
 
     if (c.mode === 'live' && this.live) {
       if (msg.event) {
-        this.el.thinking.classList.remove('hidden');
-        this.live.sayText(liveCue(msg.event === 'code' ? 'codice' : 'riaggancia', c.char, msg.code || c.code));
+        // la regia aspetta che tu abbia finito di parlare e che il personaggio abbia finito la sua frase
+        this.deliverCue(liveCue(msg.event === 'code' ? 'codice' : 'riaggancia', c.char, msg.code || c.code));
       }
       return;
     }
@@ -467,7 +481,7 @@ export class Centralino {
   showCode(code) {
     const box = document.createElement('div');
     box.className = 'codebox small';
-    box.textContent = 'Ti sta dettando il codice: segnatelo! Poi puoi continuare a parlare o riattaccare.';
+    box.textContent = 'Codice in arrivo: è anche sul post-it giallo. Puoi continuare a parlare o riattaccare.';
     this.el.log.after(box);
     this.ctx.onCode(code, this.call.char.nome);
     sfx.cash();

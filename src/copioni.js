@@ -121,4 +121,4 @@ Se parla di banche, conti o password ti insospettisci molto.`;
 
 const norm = (s) => ' ' + String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ') + ' ';
 
-export const asksCode = (text) => /codic|cifre|numer\w* (che|arrivat)|sms/i.test(String(text));
+export const asksCode = (text) => /codic|cifr|numerin|numer\w* (che|arrivat|del messaggio)|sms|messaggino|\bpin\b/i.test(String(text));

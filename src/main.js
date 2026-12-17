@@ -358,9 +358,10 @@ function openCentralino() {
         notify,
         requestToken,
         onCode: (code, who) => {
-          // il codice NON si scrive da solo: lo detta il personaggio e lo inserisci tu
-          openSuperConnect();
-          notify({ kind: 'good', icon: 'superconnect', title: 'Ti detta il codice!', text: `${who} ti sta dettando il codice: ascolta bene e scrivilo tu in SuperConnect Pro.` });
+          // il codice finisce sul post-it (se ti distrai non lo perdi), ma in SuperConnect lo scrivi tu
+          postit.push({ code, who, used: false });
+          renderPostit();
+          notify({ kind: 'good', icon: 'superconnect', title: 'Ti detta il codice!', text: `${who} ti detta il codice: l'hai sul post-it giallo. Scrivilo tu in SuperConnect Pro.` });
         },
       });
     },
@@ -472,7 +473,7 @@ function notify({ kind = '', title, text, icon: ic = 'posta' }) {
   setTimeout(() => {
     n.classList.add('out');
     setTimeout(() => n.remove(), 300);
-  }, 6500);
+  }, document.body.classList.contains('mobile') ? 4000 : 6500);
   while ($('notifs').children.length > 4) $('notifs').lastChild.remove();
 }
 function renderPostit() {
@@ -482,13 +483,7 @@ function renderPostit() {
     .map((p) => `<li class="${p.used ? 'used' : ''}">${p.code.slice(0, 3)} ${p.code.slice(3)} <small>${esc(p.who.split(' ').pop())}</small></li>`)
     .join('');
 }
-$('postit').onclick = () => {
-  const last = [...postit].reverse().find((p) => !p.used);
-  if (last) {
-    openSuperConnect();
-    superconnect?.fill(last.code);
-  }
-};
+$('postit').onclick = () => openSuperConnect(); // apre SuperConnect, ma il codice lo digiti tu
 
 let bigT;
 function bigText(text, kind = '') {
