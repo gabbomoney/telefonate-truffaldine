@@ -45,7 +45,8 @@ export async function getMicStream() {
   if (stream && stream.getAudioTracks().some((t) => t.readyState === 'live')) return stream;
   const d = await diagnoseMic();
   if (!d.ok) throw Object.assign(new Error(d.help), { reason: d.reason });
-  const constraints = (deviceId) => ({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, // la cancellazione dell'eco mette l'uscita in "modalità chiamata" (voce metallica) ...(deviceId ? { deviceId: { exact: deviceId } } : {}) } });
+  // niente cancellazione dell'eco: metterebbe anche l'uscita audio in "modalità chiamata" (voce metallica)
+  const constraints = (deviceId) => ({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) } });
   try {
     stream = await navigator.mediaDevices.getUserMedia(constraints(preferredMic));
     // Le cuffie Bluetooth, quando il loro microfono è acceso, passano in "modalità telefonata"
