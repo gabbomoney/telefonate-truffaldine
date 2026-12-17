@@ -153,7 +153,7 @@ $('btnKeySave').onclick = async () => {
   const key = $('lobbyKey').value.trim();
   const st = $('keyStatus');
   st.className = 'status';
-  if (!/^AIza[\w-]{20,}$/.test(key)) return (st.textContent = 'Non sembra una chiave Gemini: deve iniziare con "AIza".');
+  if (key.length < 20 || /\s/.test(key)) return (st.textContent = 'La chiave sembra incompleta: ricopiala tutta da AI Studio, senza spazi.');
   st.textContent = 'Controllo la chiave…';
   try {
     await mintLiveToken(key);
