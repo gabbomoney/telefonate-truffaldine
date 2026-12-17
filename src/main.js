@@ -131,7 +131,7 @@ $('btnJoin').onclick = async () => {
   $('menuStatus').textContent = `Busso alla stanza ${code}…`;
   $('btnJoin').disabled = true;
   try {
-    await net.join(code, (n) => n > 1 && ($('menuStatus').textContent = `Busso alla stanza ${code}… (tentativo ${n} di 3)`));
+    await net.join(code, (n) => n > 1 && ($('menuStatus').textContent = `Collegamento diretto non riuscito: passo dal ponte di riserva…`));
     myId = net.myId;
     office.setMyId(myId);
     net.onDisconnect = () => {
@@ -688,6 +688,11 @@ function onState(s) {
   if (camTs) camTs.textContent = `${clock} · ${pos}°`;
 
   centralino?.onState(s);
+  // autocorrezione: l'host mi crede in chiamata ma la chiamata non mi è mai arrivata (messaggio perso) → libero la linea
+  if (me?.callId && !centralino?.active) {
+    onState.ghost = onState.ghost || performance.now();
+    if (performance.now() - onState.ghost > 6000) (onState.ghost = 0), net.toHost({ t: 'hangup' });
+  } else onState.ghost = 0;
   if (s.phase === 'day') {
     prox.init();
     prox.sync(Object.keys(s.players));
