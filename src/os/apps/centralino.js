@@ -8,7 +8,7 @@ import { Face, moodToExpression } from '../../art/face.js';
 import { GLYPH } from '../../art/icons.js';
 import { speak, shutUp, setLineNoise, neuralInfo } from '../../voice/tts.js';
 import { PushToTalk } from '../../voice/stt.js';
-import { LiveCall, friendlyError } from '../../voice/live.js';
+import { LiveCall, friendlyError, performText } from '../../voice/live.js';
 import { getSettings } from '../../llm.js';
 import { sfx } from '../../sfx.js';
 
@@ -279,6 +279,30 @@ export class Centralino {
   /** Voce sintetizzata qui (modalità testo). */
   async talk(text) {
     this.speaking = 0.3;
+    const st = this.ctx.getState();
+    const g = this.call?.char.voce?.gemini;
+    // Se la stanza ha Gemini, anche in modalità testo parla la voce vera del personaggio (mai quella robotica)
+    if (st?.ai?.mode === 'live' && g) {
+      try {
+        const token = await this.ctx.requestToken();
+        await performText(token, {
+          model: st.ai.liveModel,
+          voiceName: g.nome,
+          style: g.stile,
+          text,
+          effect: 'naturale',
+          onLevel: (v) => {
+            this.face?.setMouth(v);
+            this.speaking = v;
+          },
+        });
+        this.speaking = 0;
+        this.face?.setMouth(0);
+        return;
+      } catch (e) {
+        console.warn('[voce] Gemini non disponibile per questa battuta:', e.message);
+      }
+    }
     const info = neuralInfo();
     if (getSettings().voiceEngine === 'neurale' && info.status === 'loading' && !document.body.classList.contains('mobile'))
       this.setStatus(`Voce provvisoria: quella vera si sta scaricando (${Math.round(info.progress * 100)}%). Con la chiave Gemini le voci sono subito umane.`, true);
