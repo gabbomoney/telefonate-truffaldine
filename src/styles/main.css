@@ -417,3 +417,8 @@ body.mobile #bigtext { font-size: 42px; white-space: normal; width: 90vw; }
 .keybox { border: var(--line); border-radius: 14px; background: #ffe39a; padding: 12px 14px; margin: 8px 0; box-shadow: var(--shadow); font-size: 14px; }
 .keybox ol { margin: 6px 0 10px; padding-left: 20px; line-height: 1.5; }
 .keybox a { color: var(--tomato-d); font-weight: 700; }
+
+/* iPhone: tenendo premuto un pulsante non deve partire la selezione del testo o il menu Copia */
+body.mobile, body.mobile * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.mobile input, body.mobile textarea, body.mobile .viewer, body.mobile .log .msg { -webkit-user-select: text; user-select: text; }
+.act, .joy, .mic, .btn { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

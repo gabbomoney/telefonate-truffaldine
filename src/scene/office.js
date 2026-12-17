@@ -678,7 +678,7 @@ export function createOffice(container, opts = {}) {
   scene.add(pigeon);
 
   // pallina di carta (sabotaggio)
-  const ball = mesh(new THREE.IcosahedronGeometry(0.12, 0), '#fffdf5', { line: 1.12 });
+  const ball = mesh(new THREE.IcosahedronGeometry(0.22, 0), '#fffdf5', { line: 1.1 });
   ball.visible = false;
   scene.add(ball);
   let ballAnim = null;
@@ -954,10 +954,13 @@ export function createOffice(container, opts = {}) {
         clock.redraw(txt);
       }
     },
+    /** Lancia la pallina verso un collega, o dritta davanti a sé se non c'è nessuno. */
     throwBall(fromId, toId) {
-      const a = avatars.get(fromId), b = avatars.get(toId);
-      if (!a || !b) return;
-      ballAnim = { t: 0, from: a.position.clone().setY(1.4), to: b.position.clone().setY(1.5) };
+      const a = avatars.get(fromId);
+      if (!a) return;
+      const b = toId && avatars.get(toId);
+      const to = b ? b.position.clone().setY(1.5) : a.position.clone().add(new THREE.Vector3(Math.sin(a.rotation.y) * 7, 0, Math.cos(a.rotation.y) * 7)).setY(0.3);
+      ballAnim = { t: 0, from: a.position.clone().setY(1.5), to };
     },
     nearest() {
       if (!state || me.mode !== 'walk') return null;
@@ -984,7 +987,7 @@ export function createOffice(container, opts = {}) {
     },
     nearestColleague() {
       if (!state) return null;
-      let best = null, bd = 7;
+      let best = null, bd = 12;
       for (const p of Object.values(state.players)) {
         if (p.id === myId) continue;
         const a = avatars.get(p.id);

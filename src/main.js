@@ -550,9 +550,9 @@ net.onMessage = (msg) => {
       } else notify({ kind: 'bad', icon: 'posta', title: 'Multa!', text: `${msg.name} beccato in piedi: -€${msg.amount}` });
       break;
     case 'paperball':
-      office.throwBall(msg.from, msg.to);
-      sfx.throwBall();
+      if (msg.from !== myId) office.throwBall(msg.from, msg.to), sfx.throwBall();
       if (msg.to === myId) setTimeout(() => paperballHit(msg.name), 550);
+      else if (msg.from === myId) setTimeout(() => bigText(`PRESO ${String(msg.tname || '').toUpperCase()}!`, 'money'), 550);
       break;
     case 'dayStart':
       shutUp();
@@ -584,6 +584,8 @@ function onEvent(msg) {
 
 function paperballHit(name) {
   sfx.bang();
+  navigator.vibrate?.([60, 40, 60]);
+  bigText('COLPITO!', 'bad');
   if (mode === 'desk') {
     const img = document.createElement('div');
     img.className = 'paperball';
@@ -707,7 +709,13 @@ function interact() {
 }
 function throwBall() {
   if (mode !== 'walk') return;
+  const now = performance.now();
+  if (now - (throwBall.last || 0) < 700) return; // una pallina alla volta
+  throwBall.last = now;
   const target = office.nearestColleague();
+  office.throwBall(myId, target?.id); // si vede subito, anche senza bersaglio
+  sfx.throwBall();
+  navigator.vibrate?.(20);
   if (target) net.toHost({ t: 'throw', target: target.id });
 }
 
@@ -741,6 +749,11 @@ function throwBall() {
   joy.addEventListener('pointercancel', end);
   $('actE').addEventListener('pointerdown', (e) => (e.preventDefault(), interact()));
   $('actF').addEventListener('pointerdown', (e) => (e.preventDefault(), throwBall()));
+  // iPhone: niente menu "Copia" o selezione tenendo premuto
+  for (const el of [joy, $('actE'), $('actF'), $('walk-hud')]) {
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('touchstart', (e) => e.target.closest('input') || e.preventDefault(), { passive: false });
+  }
 }
 addEventListener('keyup', (e) => {
   if (e.code === 'Space' && mode === 'desk' && centralino?.active) centralino.pttUp();

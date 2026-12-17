@@ -545,9 +545,9 @@ export class HostGame {
         break;
       case 'throw': {
         const target = s.players[msg.target];
-        if (!p || !target || p.mode !== 'walk' || dist(p, target) > 7) return;
+        if (!p || !target || p.mode !== 'walk' || dist(p, target) > 13) return;
         this.feed(`${p.name} ha centrato ${target.name} con una pallina di carta.`);
-        this.net.broadcast({ t: 'paperball', from: from, to: target.id, name: p.name });
+        this.net.broadcast({ t: 'paperball', from: from, to: target.id, name: p.name, tname: target.name });
         // il capo è in giro e ti vede: multa
         if (s.boss.visible && dist(p, s.boss) < 9) {
           p.fines += 60;
