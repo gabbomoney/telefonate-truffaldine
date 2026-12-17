@@ -64,15 +64,20 @@ async function gemini(s, system, history, userText, model) {
   }));
   contents.push({ role: 'user', parts: [{ text: userText }] });
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || s.geminiModel)}:generateContent`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000); // mai attese infinite
   const res = await fetch(url, {
     method: 'POST',
+    signal: ctrl.signal,
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': s.geminiKey },
     body: JSON.stringify({
       system_instruction: { parts: [{ text: system }] },
       contents,
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.95, maxOutputTokens: 2048 },
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.95, maxOutputTokens: 1024 },
     }),
-  });
+  }).catch((e) => {
+    throw new LLMError(e.name === 'AbortError' ? 'Gemini lento' : 'Gemini non raggiungibile', 'slow');
+  }).finally(() => clearTimeout(timer));
   if (res.status === 429) throw new LLMError('Gemini: troppe richieste (limite gratuito). Riprovo tra poco...', 'rate');
   if (res.status === 400 || res.status === 403)
     throw new LLMError('Gemini: chiave non valida o modello non disponibile. Controlla le Impostazioni.', 'auth');
@@ -124,6 +129,19 @@ async function withRetry(fn, onStatus) {
 export async function callerTurn(call, userText, onStatus, ctx = {}) {
   const s = getSettings();
   const system = buildSystemPrompt(call.char, call, ctx);
+  if (s.provider === 'gemini') {
+    for (const model of [...new Set([s.judgeModel || 'gemini-flash-lite-latest', s.geminiModel])]) {
+      try {
+        return sanitizeTurn(parseLLMJson(await gemini(s, system, call.history, userText, model)));
+      } catch (e) {
+        console.warn('[chiamata]', model, e.message);
+        if (e.kind === 'auth' || e.kind === 'nokey') throw e;
+      }
+    }
+    // Google lento o al limite: il personaggio risponde comunque, la partita non si blocca
+    onStatus?.('Gemini è lento in questo momento: risposta rapida di riserva.');
+    return sanitizeTurn(parseLLMJson(await mockCallerTurn(call.char, call, userText)));
+  }
   return withRetry(async () => {
     let raw;
     if (s.provider === 'gemini') raw = await gemini(s, system, call.history, userText);
