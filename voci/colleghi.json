@@ -1,0 +1,199 @@
+{
+ "Rita": {
+  "file": "voci/rita.mp3",
+  "segs": [
+   [
+    0.0,
+    6.497
+   ],
+   [
+    6.897,
+    12.004
+   ],
+   [
+    12.404,
+    18.321
+   ],
+   [
+    18.721,
+    24.556
+   ],
+   [
+    24.956,
+    31.408
+   ],
+   [
+    31.808,
+    36.72
+   ],
+   [
+    37.12,
+    41.671
+   ],
+   [
+    42.071,
+    46.543
+   ],
+   [
+    46.943,
+    50.695
+   ]
+  ],
+  "voce": "Zephyr",
+  "battute": [
+   "Pronto, buongiorno signora! La chiamo dall'ufficio premi del concorso Pizza d'Oro, ha un minutino?",
+   "Sì sì, ha vinto proprio lei! Una pizza gigante, consegnata a casa.",
+   "No signora, la carta d'identità non serve. Solo il codice che le è arrivato per messaggio.",
+   "Piano piano, me lo legga una cifra alla volta... quattro... sì, e poi?",
+   "Come dice? Il nipote le ha detto di non darlo a nessuno? Che nipote saggio, complimenti.",
+   "Pronto? Pronto?! Ha riattaccato. Di nuovo.",
+   "Signora, non si preoccupi, è tutto regolare. Regolarissimo, proprio.",
+   "Il codice di sei cifre, signora. No, non il numero di scarpe.",
+   "Ah, la sta aspettando la parrucchiera? Le rubo solo un minuto, promesso."
+  ]
+ },
+ "Pasquale": {
+  "file": "voci/pasquale.mp3",
+  "segs": [
+   [
+    0.0,
+    6.337
+   ],
+   [
+    6.737,
+    12.658
+   ],
+   [
+    13.058,
+    17.812
+   ],
+   [
+    18.212,
+    22.079
+   ],
+   [
+    22.479,
+    28.611
+   ],
+   [
+    29.011,
+    34.982
+   ],
+   [
+    35.382,
+    41.529
+   ],
+   [
+    41.929,
+    46.299
+   ]
+  ],
+  "voce": "Iapetus",
+  "battute": [
+   "Buongiorno, assistenza tecnica TecnoPronto. Il suo computer ci ha chiamato, dice che sta male.",
+   "Mi descriva lo schermo, signore... blu? Bluissimo? Ah, è lo sfondo. Va bene così.",
+   "No, il frigorifero non lo deve spegnere. Il computer, deve spegnere.",
+   "Ha il gatto sulla tastiera? Ecco. Abbiamo trovato il virus.",
+   "Arrivederci e grazie... ha riattaccato pure questo. Mi serve un caffè.",
+   "Proviamo così: lo spenga e lo riaccenda. Il computer, signore, non la luce.",
+   "Vede una finestrella che dice errore quattrocentoquattro pizza? Perfetto, è normale.",
+   "Mi legge il numerino che le è appena arrivato sul telefono? Serve per il collaudo."
+  ]
+ },
+ "Gegia": {
+  "file": "voci/gegia.mp3",
+  "segs": [
+   [
+    0.0,
+    4.552
+   ],
+   [
+    4.952,
+    9.575
+   ],
+   [
+    9.975,
+    16.317
+   ],
+   [
+    16.717,
+    21.499
+   ],
+   [
+    21.899,
+    27.13
+   ],
+   [
+    27.53,
+    33.322
+   ],
+   [
+    33.722,
+    38.564
+   ],
+   [
+    38.964,
+    42.311
+   ]
+  ],
+  "voce": "Vindemiatrix",
+  "battute": [
+   "Pronto, tesoro? Ti chiamo da Cuoricino, l'app dei cuori solitari.",
+   "C'è un signore che ha visto la tua foto e ha detto soltanto: che sorriso!",
+   "Ama le passeggiate, la polenta e i gatti. Proprio come te, vero?",
+   "Non piangere, cara. L'amore arriva quando meno te lo aspetti.",
+   "Come? Tuo marito è lì accanto? Ah. Allora richiamo più tardi.",
+   "Lui ti ha scritto una poesia. Fa rima cuore con motore, ma il pensiero è quello che conta.",
+   "Per sbloccare la chiamata di coppia ti serve solo il codicino del messaggio, tesoro.",
+   "Che bella voce che hai! Sembri una ragazzina, giuro."
+  ]
+ },
+ "Tonino": {
+  "file": "voci/tonino.mp3",
+  "segs": [
+   [
+    0.0,
+    5.932
+   ],
+   [
+    6.332,
+    11.248
+   ],
+   [
+    11.648,
+    16.094
+   ],
+   [
+    16.494,
+    21.439
+   ],
+   [
+    21.839,
+    26.269
+   ],
+   [
+    26.669,
+    31.101
+   ],
+   [
+    31.501,
+    35.155
+   ],
+   [
+    35.555,
+    40.496
+   ]
+  ],
+  "voce": "Orus",
+  "battute": [
+   "Signor Bruno? Notaio Cavillo, studio Cavillo e Figli. Si sieda, ho una notizia.",
+   "Suo zio d'America le ha lasciato tutto. Tutto! Anche il pappagallo.",
+   "Sì, il pappagallo parla. Dice parolacce, ma è di famiglia.",
+   "Mi basta il codice della pratica, quello del messaggino, e la Vespa d'oro è sua.",
+   "Ma come non ha zii in America? Tutti hanno uno zio in America!",
+   "Il testamento è chiarissimo: a lei la villa, al cugino Pino il criceto.",
+   "No, le tasse le paga lo zio. Dall'aldilà, ma le paga.",
+   "Una firma qui, una firmetta là, e domani è milionario. Più o meno."
+  ]
+ }
+}

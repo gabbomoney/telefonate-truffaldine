@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1e1a2b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="description" content="Gioco cooperativo comico nel browser: un call center sgangherato sopra una pizzeria. Tutto finto, tutto satira." />
+    <title>Telefonate Truffaldine</title>
+    <link rel="icon" type="image/png" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Truffaldine" />
+    <meta name="theme-color" content="#e8412c" />
+    <script src="./coi-serviceworker.js"></script>
+    <script type="module" crossorigin src="./assets/index-CFkDM4sB.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DslRFJVs.css">
+  </head>
+  <body>
+    <div id="wallpaper" class="hidden"></div>
+    <div id="world"></div>
+
+    <!-- MENU -->
+    <section id="screen-menu" class="screen dim">
+      <div class="menu">
+        <div class="logo">
+          <span class="l1">Telefonate</span>
+          <span class="l2">Truffaldine</span>
+          <span class="tag">Call center sgangherato · sopra una pizzeria</span>
+          <p class="disclaimer">Satira. Vittime, codici, app e dati sono finti e inventati. Nessuno si fa male, tranne il vostro capo.</p>
+        </div>
+        <div class="menu-card sticker">
+          <h3>Timbra il cartellino</h3>
+          <label class="field">Il tuo nome <input id="nameInput" maxlength="16" placeholder="es. Gino" autocomplete="off" /></label>
+          <button id="btnHost" class="btn big red" style="width: 100%; margin-top: 6px">Apri un ufficio nuovo</button>
+          <div class="divider">oppure entra da un amico</div>
+          <div class="join-row">
+            <label class="field" style="margin: 0">Codice stanza <input id="roomInput" class="code-input" maxlength="4" placeholder="ABCD" autocomplete="off" /></label>
+            <button id="btnJoin" class="btn big green">Entra</button>
+          </div>
+          <p id="menuStatus" class="status"></p>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px">
+            <button id="btnSettings" class="btn small paper">Impostazioni AI e voce</button>
+            <span class="hint">Meglio con Chrome</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOBBY -->
+    <section id="screen-lobby" class="screen dim hidden">
+      <div class="lobby sticker">
+        <div>
+          <h2>Ufficio aperto</h2>
+          <div class="room-code" id="lobbyCode">----</div>
+          <p class="hint" id="lobbyNote"></p>
+          <ul class="players" id="lobbyPlayers"></ul>
+          <div class="keybox hidden" id="keyBox">
+            <b>Per personaggi veri che ti rispondono a voce serve la chiave Gemini (gratis, 1 minuto)</b>
+            <ol><li>Apri <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> e accedi con Google</li><li>Premi "Create API key" e copiala</li><li>Incollala qui sotto e premi Usa</li></ol>
+            <div class="join-row"><input class="input" id="lobbyKey" type="password" placeholder="Incolla qui la chiave Gemini" autocomplete="off" /><button class="btn green" id="btnKeySave">Usa</button></div>
+            <p class="status" id="keyStatus"></p>
+            <p class="hint">Solo chi apre l'ufficio la mette. Resta su questo dispositivo: agli amici arriva solo un pass temporaneo.</p>
+          </div>
+          <div id="hostControls" style="margin-top: 14px">
+            <label class="field">Durata della partita
+              <select id="dayLength">
+                <option value="300">5 minuti</option>
+                <option value="600">10 minuti</option>
+                <option value="0" selected>Senza limite (finisce quando volete)</option>
+              </select>
+            </label>
+            <label class="field hidden" id="levelField">Livello di partenza
+              <select id="startLevel"></select>
+            </label>
+            <p class="hint">Gara: chi incassa più soldi vince e diventa Impiegato del Mese. Tutti insieme sbloccate i livelli (cuori solitari, assistenza tecnica, eredità).</p>
+            <button id="btnStart" class="btn big red" style="width: 100%">Inizia la partita</button>
+          </div>
+          <p id="waitHost" class="hint hidden">In attesa che chi ha aperto l'ufficio inizi la giornata…</p>
+        </div>
+        <div>
+          <h2 style="font-size: 20px">Prima di cominciare</h2>
+          <div class="check"><span class="dot-state" id="chkVoiceDot"></span><div style="flex: 1"><b>Voci neurali</b><span class="hint" id="chkVoiceTxt">…</span><div class="meter" style="margin-top: 6px"><i id="chkVoiceBar"></i></div></div></div>
+          <div class="check"><span class="dot-state" id="chkMicDot"></span><div style="flex: 1"><b>Microfono</b><span class="hint" id="chkMicTxt">Non ancora provato</span><div class="meter" style="margin-top: 6px"><i id="chkMicBar"></i></div></div><button class="btn small" id="btnMicTest">Prova</button></div>
+          <div class="check"><span class="dot-state" id="chkAiDot"></span><div style="flex: 1"><b>Cervello dei chiamanti</b><span class="hint" id="chkAiTxt">…</span></div><button class="btn small paper" id="btnSettingsLobby">Cambia</button></div>
+          <p class="hint">Comandi: <kbd>WASD</kbd> cammina · mouse per guardare (clicca per catturarlo, <kbd>Esc</kbd> per liberarlo) · <kbd>E</kbd> o clic usa/prendi · <kbd>G</kbd> posa · alla scrivania <kbd>Spazio</kbd> tieni premuto per parlare · <kbd>M</kbd> muto</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- DESKTOP SbraitOS -->
+    <section id="desktop" class="hidden">
+      <div class="icons" id="desktopIcons"></div>
+      <div class="postit hidden" id="postit"><h4>Codici!</h4><ul id="postitList"></ul></div>
+      <div id="windows"></div>
+      <div id="mobileTop"><span class="pill" id="mTeam">€0 · 1°</span><span class="pill red" id="mTime">0:00</span><button class="pill mute" id="mMute">🎙</button><button class="pill endg hidden" id="mEnd">Fine</button></div>
+      <div id="taskbar">
+        <button class="start" id="btnStart2" title="Alzati dalla scrivania"><span id="startGlyph"></span>Alzati</button>
+        <div class="tasks" id="tasks"></div>
+        <div class="tray">
+          <div class="stat"><span class="p" id="trayPersonal">PERSONALE €0</span><span class="t" id="trayTeam">1° POSTO</span><div class="quota-mini"><i id="trayQuota"></i></div></div>
+          <div class="stat"><span class="r" id="trayReview">0:00</span></div>
+          <button class="btn small mute" id="btnMute" title="Muto / attivo (tasto M)">🎙 Voce</button>
+          <button class="btn small red hidden" id="btnEnd">Fine partita</button>
+          <div class="clock" id="trayClock">09:00<small>Giorno 1</small></div>
+        </div>
+      </div>
+      <div class="overlay-event blackout hidden" id="ovBlackout"><div>NESSUN SEGNALE<small>Blackout! Qualcuno si alzi e vada al quadro elettrico nell'archivio (corridoio, ultima porta a destra)</small><small>La telefonata continua: puoi parlare con Spazio o col tasto qui sotto.</small><button class="btn red hidden" id="ovHang">Riattacca e alzati</button></div></div>
+      <div class="overlay-event coffee hidden" id="ovCoffee"><div class="lbl">Caffè sulla tastiera! Qualcuno deve asciugarla (alzati, vai alla tua scrivania, premi E)</div></div>
+    </section>
+
+    <!-- IN PIEDI (prima persona) -->
+    <section id="walk-hud" class="hidden">
+      <div class="top"><span class="pill" id="walkQuota">€0 · 1°</span><span class="pill" id="walkTime">0:00</span><span class="pill lvl" id="walkLevel">LIV 1</span><button class="pill mute" id="walkMute">🎙</button><button class="pill gear" id="walkSet" aria-label="Impostazioni"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></div>
+      <div id="fpHands"><div class="hand l"><svg viewBox="0 0 200 320"><rect x="62" y="150" width="78" height="190" rx="34" fill="var(--sl)" stroke="#1e1a2b" stroke-width="7"/><rect x="70" y="70" width="62" height="110" rx="28" fill="var(--sk)" stroke="#1e1a2b" stroke-width="7"/><rect x="48" y="14" width="104" height="86" rx="34" fill="var(--sk)" stroke="#1e1a2b" stroke-width="7"/><path d="M74 30v40M100 26v44M126 30v40" stroke="#1e1a2b" stroke-width="5" stroke-linecap="round" opacity=".45"/><path d="M50 62c18 6 30 2 36-10" fill="none" stroke="#1e1a2b" stroke-width="6" stroke-linecap="round"/></svg></div><div class="hand r"><svg viewBox="0 0 200 320"><rect x="62" y="150" width="78" height="190" rx="34" fill="var(--sl)" stroke="#1e1a2b" stroke-width="7"/><rect x="70" y="70" width="62" height="110" rx="28" fill="var(--sk)" stroke="#1e1a2b" stroke-width="7"/><rect x="48" y="14" width="104" height="86" rx="34" fill="var(--sk)" stroke="#1e1a2b" stroke-width="7"/><path d="M74 30v40M100 26v44M126 30v40" stroke="#1e1a2b" stroke-width="5" stroke-linecap="round" opacity=".45"/><path d="M50 62c18 6 30 2 36-10" fill="none" stroke="#1e1a2b" stroke-width="6" stroke-linecap="round"/></svg></div></div>
+      <div class="crosshair" id="crosshair"><i></i></div>
+      <div class="prompt hidden" id="walkPrompt"></div>
+      <div class="callhint hidden" id="walkCall"></div>
+      <div class="lockhint hidden" id="lockHint">Clicca per guardarti intorno col mouse (oppure tieni premuto e trascina)</div>
+      <div class="holding hidden" id="walkHold"></div>
+      <div class="progress hidden" id="walkProgress"><i></i></div>
+      <div class="touch">
+        <div class="joyzone" id="joyZone"><div class="joy" id="joy"><i></i></div></div>
+        <div class="actbtns">
+          <button class="act e" id="actE" aria-label="Usa"><b>✋</b><span id="actELbl">USA</span></button>
+          <button class="act j" id="actJ" aria-label="Salta"><b>⤒</b><span>SALTA</span></button>
+          <button class="act d hidden" id="actD" aria-label="Posa"><b>⤓</b><span>POSA</span></button>
+          <button class="act p" id="actP" aria-label="Pugno"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11V8a1.5 1.5 0 0 1 3 0v2M10 10V7a1.5 1.5 0 0 1 3 0v3M13 10V7.5a1.5 1.5 0 0 1 3 0V11M16 11v-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-2a5 5 0 0 1-5-5v-3a1.5 1.5 0 0 1 3 0"/></svg><span>PUGNO</span></button>
+        </div>
+      </div>
+      <div class="help"><span><kbd>WASD</kbd> cammina</span><span><kbd>Shift</kbd> corri</span><span>mouse guarda</span><span><kbd>E</kbd>/clic usa · prendi</span><span><kbd>G</kbd> posa</span><span><kbd>F</kbd> pugno</span><span><kbd>Spazio</kbd> salta</span><span><kbd>Esc</kbd> libera il mouse</span></div>
+    </section>
+
+    <!-- CAPO -->
+    <section id="screen-boss" class="screen dim hidden">
+      <div class="boss sticker">
+        <div class="left"><div class="name">Comm.<br />Sbraitoni</div><div class="face" id="bossFace"></div></div>
+        <div class="right">
+          <div class="verdict" id="bossVerdict">…</div>
+          <div class="speech" id="bossText">Il Commendatore sta finendo la pizza…</div>
+          <table id="bossStats"></table>
+          <button id="btnNext" class="btn big red hidden">Avanti</button>
+          <p id="bossWait" class="hint hidden">Chi ha aperto l'ufficio decide quando fare la rivincita…</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="rotate"><div><svg viewBox="0 0 64 64" width="84" height="84" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="6" width="24" height="42" rx="4"/><path d="M8 40a24 24 0 0 0 22 18M52 24A24 24 0 0 0 34 6"/><path d="M28 54l2 4 4-2M36 10l-2-4-4 2"/></svg><b>Gira il telefono</b><span>Telefonate Truffaldine si gioca in orizzontale: c'è più spazio per l'ufficio e per le telefonate.</span></div></div>
+    <div id="notifs"></div>
+    <div id="bigtext"></div>
+  </body>
+</html>
